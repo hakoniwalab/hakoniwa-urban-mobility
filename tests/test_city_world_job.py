@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from unittest import mock
+from urllib.parse import parse_qs, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -82,6 +83,27 @@ class CityWorldJobTest(unittest.TestCase):
         self.assertEqual(self.problems(severity="warning"), [])
         job, _ = city_world_job.check(self.receipt, workspace=self.root)
         self.assertEqual(job, self.job.resolve())
+
+    def test_map_viewer_receives_the_world_projection_with_its_origin(self):
+        import multi_car
+
+        projection = {"type": "proj4", "definition": "+proj=tmerc +ellps=GRS80 +units=m"}
+        self.edit_receipt(lambda data: data["coordinate_frame"].update(
+            horizontal_projection=projection,
+            road_projection={"type": "proj4", "definition": "+proj=tmerc +ellps=WGS84 +units=m"},
+        ))
+        self.assertEqual(self.problems(), [])
+        workspace = multi_car.WORKSPACE
+        resolved = {"city_receipt": self.receipt, "visualization": {
+            "http_port": 8000, "threejs_root": workspace / "hakoniwa-threejs-drone",
+        }}
+        viewer_config = workspace / "viewer.json"
+        query = parse_qs(urlsplit(multi_car.map_viewer_url(resolved, viewer_config)).query)
+        self.assertEqual((query["originLat"], query["originLon"]), (["35.0"], ["139.0"]))
+        self.assertEqual(json.loads(query.pop("horizontalProjection")[0]), projection)
+        self.edit_receipt(lambda data: data["coordinate_frame"].pop("horizontal_projection"))
+        legacy = parse_qs(urlsplit(multi_car.map_viewer_url(resolved, viewer_config)).query)
+        self.assertEqual(legacy, query)
 
     def test_the_layout(self):
         (self.job / "viewer/city-world-colliders.glb").unlink()

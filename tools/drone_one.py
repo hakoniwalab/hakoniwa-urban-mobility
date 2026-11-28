@@ -15,9 +15,11 @@ import platform
 import shutil
 import subprocess
 import sys
+from urllib.parse import urlencode
 import xml.etree.ElementTree as ET
 from typing import Any
 
+from map_viewer_query import projection_query
 import urban_manifest
 import hakoniwa_runtime  # noqa: E402
 
@@ -680,15 +682,22 @@ def patch_external_launcher(path: Path, paths: object) -> Path:
 
 
 def map_origin_query(paths: object | None = None) -> str:
-    """The map viewer's origin (the City World's) as URL parameters, or "" before
-    configure: without it the map shows the viewer's default place."""
+    """Use the configured City World's origin and any projection in its receipt."""
     paths = paths or _paths()
     try:
         marker = json.loads((paths.recipe_config / "mujoco-city-fleet.json").read_text(encoding="utf-8"))
-        origin = marker["city_world"]["origin"]
-        return f"&originLat={float(origin['latitude'])}&originLon={float(origin['longitude'])}"
+        city_world = marker["city_world"]
+        origin = city_world["origin"]
+        query = {"originLat": float(origin["latitude"]), "originLon": float(origin["longitude"])}
     except (OSError, KeyError, TypeError, ValueError):
         return ""
+    if receipt := city_world.get("receipt"):
+        try:
+            frame = json.loads(Path(receipt).read_text(encoding="utf-8"))["coordinate_frame"]
+            query.update(projection_query(frame))
+        except (OSError, KeyError, TypeError, ValueError):
+            pass  # Keep the origin saved by configure even when the receipt is unavailable.
+    return "&" + urlencode(query)
 
 
 def open_viewer(
@@ -1479,7 +1488,7 @@ def main() -> int:
                 launcher=paths.recipe_config / "launcher.json",
                 session=paths.recipe_root / "runtime/launcher-session.json",
                 viewer_url=base.viewer_url(recipe.drone_count, map_viewer=True, http_port=VIEWER_HTTP_PORT,
-                                           websocket_port=WEB_BRIDGE_PORT),
+                                           websocket_port=WEB_BRIDGE_PORT) + map_origin_query(paths),
             )
         )
         fleet_path = refresh_runtime_spawn(paths, recipe)
@@ -1527,7 +1536,7 @@ def main() -> int:
                     launcher=paths.recipe_config / "launcher.json",
                     session=paths.recipe_root / "runtime/launcher-session.json",
                     viewer_url=base.viewer_url(recipe.drone_count, map_viewer=True, http_port=VIEWER_HTTP_PORT,
-                                           websocket_port=WEB_BRIDGE_PORT),
+                                               websocket_port=WEB_BRIDGE_PORT) + map_origin_query(paths),
                 )
             )
         return rc

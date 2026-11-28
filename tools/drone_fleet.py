@@ -21,7 +21,9 @@ import argparse
 import json
 from pathlib import Path
 import sys
+from urllib.parse import urlencode
 
+from map_viewer_query import projection_query
 import urban_manifest
 import hakoniwa_runtime  # noqa: E402
 
@@ -194,6 +196,18 @@ def lifecycle_spec(paths, recipe: dict) -> urban_lifecycle.LifecycleSpec:
 def viewer_url(recipe: dict) -> str:
     url = base.viewer_url(recipe["drone_count"], map_viewer=True, http_port=urban_manifest.port("viewer-http"),
                           websocket_port=recipe["web_bridge_port"]) + "&layout=three-main"
+    if receipt_path := recipe.get("city_receipt"):
+        try:
+            frame = json.loads(Path(receipt_path).read_text(encoding="utf-8"))["coordinate_frame"]
+            if projection := projection_query(frame):
+                origin = frame["origin"]
+                url += "&" + urlencode({
+                    "originLat": float(origin["latitude"]),
+                    "originLon": float(origin["longitude"]),
+                    **projection,
+                })
+        except (OSError, KeyError, TypeError, ValueError):
+            pass  # The fleet viewer can still open with its default map.
     return url if "wsUri=" in url else f"{url}&wsUri={bridge_uri(recipe['web_bridge_port'])}"
 
 

@@ -11,9 +11,11 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from urllib.parse import urlencode
 from urllib.request import urlopen
 import webbrowser
 
+from map_viewer_query import projection_query
 import urban_manifest
 
 
@@ -450,6 +452,8 @@ def _worker(request_path: Path) -> int:
         "&layout=three-main&autoConnect=false"
         f"&originLat={origin['latitude']}&originLon={origin['longitude']}"
     )
+    if projection := projection_query(frame):
+        viewer_url += "&" + urlencode(projection)
     (output / "viewer-url.txt").write_text(viewer_url + "\n", encoding="utf-8")
     validation = {
         "schema_version": 1,

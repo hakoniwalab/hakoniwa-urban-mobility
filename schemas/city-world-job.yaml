@@ -61,6 +61,17 @@ receipt:
     glb.path: {type: path, file: true}
     components.terrain_xml: {type: path, file: true}
   optional:
+    coordinate_frame.horizontal_projection:
+      type: object
+      purpose: >-
+        The World projection about coordinate_frame.origin. local_enu uses
+        source_crs, semi_major_m and inverse_flattening. proj4 uses definition
+        for projected metres, relative to the projected origin.
+    coordinate_frame.road_projection:
+      type: object
+      purpose: >-
+        The OpenDRIVE projection and source_to_environment placement for a
+        road layer independently projected before it was put into the World.
     kind:
       type: string
       values: [city, plain]

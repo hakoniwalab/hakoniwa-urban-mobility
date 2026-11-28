@@ -23,6 +23,7 @@ from urllib.parse import urlencode
 import webbrowser
 import xml.etree.ElementTree as ET
 
+from map_viewer_query import projection_query
 import urban_manifest
 import hakoniwa_runtime  # noqa: E402
 
@@ -123,7 +124,8 @@ def map_viewer_url(resolved: dict, viewer_config: Path) -> str:
             + query
         )
     try:
-        origin = receipt["coordinate_frame"]["origin"]
+        frame = receipt["coordinate_frame"]
+        origin = frame["origin"]
         latitude = float(origin["latitude"])
         longitude = float(origin["longitude"])
     except (KeyError, TypeError, ValueError) as error:
@@ -135,6 +137,7 @@ def map_viewer_url(resolved: dict, viewer_config: Path) -> str:
         "originLat": latitude,
         "originLon": longitude,
         "autoConnect": "true",
+        **projection_query(frame),
     })
     return (
         f"http://127.0.0.1:{resolved['visualization']['http_port']}"

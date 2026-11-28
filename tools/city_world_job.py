@@ -96,6 +96,9 @@ def _fields(data: dict, rules: dict, required: bool, where: str, schema: dict, p
         if kind == "list" and not isinstance(value, list):
             problems.append(Problem("error", label, f"must be a list, got {value!r}"))
             continue
+        if kind == "object" and not isinstance(value, dict):
+            problems.append(Problem("error", label, f"must be an object, got {value!r}"))
+            continue
         if "equals" in rule and value != rule["equals"]:
             problems.append(Problem("error", label, f"must be {rule['equals']!r}, got {value!r}"))
         if "equals_frame" in rule and value != schema["frames"][rule["equals_frame"]]:
