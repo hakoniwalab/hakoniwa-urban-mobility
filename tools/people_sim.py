@@ -40,6 +40,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
+from city_world_job import resolve_receipt_path  # noqa: E402
 import multi_car  # noqa: E402
 import hakoniwa_runtime  # noqa: E402
 import urban_lifecycle  # noqa: E402
@@ -122,7 +123,8 @@ def city_world(receipt_path: Path) -> dict:
     """A City World receipt's MJCF (X north, Y west, as the people's) and GLB."""
     receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
     try:
-        mjcf, glb = Path(receipt["mjcf"]["path"]), Path(receipt["glb"]["path"])
+        mjcf = resolve_receipt_path(receipt_path, receipt["mjcf"]["path"])
+        glb = resolve_receipt_path(receipt_path, receipt["glb"]["path"])
         half = receipt["coordinate_frame"]["half_extent_m"]
     except (KeyError, TypeError) as exc:
         raise PeopleError(f"not a City World receipt: {receipt_path}") from exc

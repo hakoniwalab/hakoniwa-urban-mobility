@@ -284,6 +284,47 @@ def referenced_work_files(text: str, work: Path, suffix: str = "") -> set[str]:
     return found
 
 
+def _relative_city_references(path: Path, text: str, work: Path) -> set[str]:
+    """Follow receipt-relative references when collecting a release bundle."""
+    candidates = []
+    if path.name.endswith(".asset.yaml"):
+        data = _load_yaml(text)
+        references = [data.get("receipt")] if isinstance(data, dict) and data.get("kind") == "city" else []
+    elif path.name in ("city-world-receipt.json", "terrain-receipt.json", "city-world-colliders-receipt.json"):
+        try:
+            data = json.loads(text)
+        except ValueError:
+            return set()
+        if not isinstance(data, dict):
+            return set()
+        if path.name == "city-world-receipt.json":
+            components = data.get("components") or {}
+            references = [
+                data.get("world_frame"), (data.get("mjcf") or {}).get("path"), (data.get("glb") or {}).get("path"),
+                components.get("terrain_xml"), components.get("buildings_xml"),
+                *(components.get("extra_mjcf") or []), *(components.get("glb_geometry_counts") or {}),
+            ]
+            terrain = components.get("terrain_xml")
+            if isinstance(terrain, str) and terrain:
+                terrain_receipt = (path.parent / terrain).with_name("terrain-receipt.json")
+                if terrain_receipt.is_file():
+                    candidates.append(terrain_receipt)
+        elif path.name == "terrain-receipt.json":
+            references = [data.get("mjcf"), data.get("world_frame"), (data.get("hfield") or {}).get("path")]
+        else:
+            references = [data.get("source_mjcf"), (data.get("output") or {}).get("path")]
+    else:
+        return set()
+
+    for reference in references:
+        if not isinstance(reference, str) or not reference or reference.startswith("${"):
+            continue
+        if not Path(reference).is_absolute() and not PureWindowsPath(reference).is_absolute():
+            candidates.append(path.parent / reference)
+    base = work.resolve()
+    return {path.relative_to(base).as_posix() for path in map(Path.resolve, candidates) if path.is_relative_to(base)}
+
+
 def _excluded(relative: str, patterns: list[str]) -> bool:
     parts = relative.split("/")
     prefixes = ["/".join(parts[:index]) for index in range(1, len(parts) + 1)]
@@ -335,7 +376,8 @@ def bundle_files(spec: dict, work: Path) -> tuple[list[str], list[str]]:
         text = _read_text(path)
         if text is None:
             continue
-        for relative in referenced_work_files(text, work, path.suffix):
+        references = referenced_work_files(text, work, path.suffix) | _relative_city_references(path, text, work)
+        for relative in references:
             if relative in selected or _excluded(relative, excludes):
                 continue
             candidate = work / relative
@@ -782,7 +824,7 @@ def refresh_city_versions(work: Path, receipts: set[Path] | None = None) -> list
         data = yaml.safe_load(manifest.read_text(encoding="utf-8"))
         if not isinstance(data, dict) or not isinstance(data.get("receipt"), str):
             continue
-        receipt = Path(data["receipt"])
+        receipt = manifest.parent / Path(data["receipt"]).expanduser()
         if not receipt.is_file() or (receipts is not None and receipt.resolve() not in receipts):
             continue
         version = receipt.stat().st_mtime_ns

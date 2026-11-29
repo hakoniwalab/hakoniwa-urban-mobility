@@ -262,7 +262,7 @@ class WorldHeightTest(unittest.TestCase):
                 contextlib.redirect_stderr(stderr):
             ground = urban_composition.city_ground(receipt)
             self.assertEqual(ground(2.0, 7.0), 3.25)
-        terrain.assert_called_once_with({"mjcf": {"path": "city-world.xml"}}, 7.0, -2.0)
+        terrain.assert_called_once_with({"mjcf": {"path": "city-world.xml"}}, 7.0, -2.0, receipt_path=receipt)
         self.assertIn("rooftops are ignored", stderr.getvalue())
 
 

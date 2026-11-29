@@ -3,6 +3,8 @@ import sys
 import tempfile
 import unittest
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
@@ -64,6 +66,18 @@ class CityRegistrationLifecycleTest(unittest.TestCase):
         self.assertTrue(urban_assets.city_receipt_available(asset))
         receipt.unlink()
         self.assertFalse(urban_assets.city_receipt_available(asset))
+
+    def test_legacy_manifest_resolves_an_absolute_receipt(self):
+        receipt = self.make_receipt(self.jobs, "tokyo").resolve()
+        manifest = self.user / "cities/tokyo.asset.yaml"
+        manifest.parent.mkdir(parents=True)
+        manifest.write_text(yaml.safe_dump({
+            "schema": urban_assets.ASSET_SCHEMA, "id": "tokyo", "kind": "city", "receipt": str(receipt),
+        }), encoding="utf-8")
+        asset = urban_assets.load_manifest(manifest)
+        self.assertEqual(asset.resolve(asset.data["receipt"]), receipt)
+        self.assertTrue(urban_assets.city_receipt_available(asset))
+        self.assertEqual(urban_assets.listing_entry(asset)["receipt"], str(receipt))
 
     def test_prune_without_registered_cities_is_a_no_op(self):
         self.assertEqual(urban_assets.prune_missing_cities(self.jobs, directory=self.user), [])

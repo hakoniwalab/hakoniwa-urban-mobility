@@ -511,14 +511,13 @@ def city_ground(receipt: Path) -> Callable[[float, float], float]:
     Without MuJoCo Python it falls back to the terrain hfield and says so.
     """
     import multi_car
+    from city_world_job import resolve_receipt_path
 
     data = multi_car.load_json(receipt, "City World receipt")
     try:
-        mjcf = Path(data["mjcf"]["path"])
+        mjcf = resolve_receipt_path(receipt, data["mjcf"]["path"])
     except (KeyError, TypeError) as exc:
         raise CompositionError(f"City World receipt has no MJCF: {receipt}") from exc
-    if not mjcf.is_absolute():
-        mjcf = receipt.parent / mjcf
     try:
         import world_height
 
@@ -529,7 +528,7 @@ def city_ground(receipt: Path) -> Callable[[float, float], float]:
             "only, so rooftops are ignored. The managed Recipe configure installs it.",
             file=sys.stderr,
         )
-        return lambda east_m, north_m: multi_car.terrain_height_mjcf(data, north_m, -east_m)
+        return lambda east_m, north_m: multi_car.terrain_height_mjcf(data, north_m, -east_m, receipt_path=receipt)
 
 
 def plain_world_yaml(composition: Composition) -> Path:

@@ -23,6 +23,7 @@ from urllib.parse import urlencode
 import webbrowser
 import xml.etree.ElementTree as ET
 
+from city_world_job import resolve_receipt_path
 from map_viewer_query import projection_query
 import urban_manifest
 import hakoniwa_runtime  # noqa: E402
@@ -874,8 +875,8 @@ def require_pinned_mujoco(materialization: dict) -> None:
 def city_inputs(city_receipt: Path) -> tuple[Path, Path, dict]:
     receipt = load_json(city_receipt, "City World receipt")
     try:
-        mjcf = Path(receipt["mjcf"]["path"])
-        glb = Path(receipt["glb"]["path"])
+        mjcf = resolve_receipt_path(city_receipt, receipt["mjcf"]["path"])
+        glb = resolve_receipt_path(city_receipt, receipt["glb"]["path"])
         coordinate_frame = receipt["coordinate_frame"]
         origin = coordinate_frame["origin"]
         latitude = float(origin["latitude"])
@@ -900,7 +901,8 @@ def city_inputs(city_receipt: Path) -> tuple[Path, Path, dict]:
     return required(mjcf, "City World MJCF"), required(glb, "City World GLB"), receipt
 
 
-def terrain_height_mjcf(receipt: dict, north_m: float, minus_east_m: float) -> float:
+def terrain_height_mjcf(receipt: dict, north_m: float, minus_east_m: float,
+                        *, receipt_path: Path | None = None) -> float:
     """Evaluate the exact MuJoCo hfield triangle surface at one local XY point."""
     try:
         coordinate_frame = receipt["coordinate_frame"]
@@ -909,10 +911,11 @@ def terrain_height_mjcf(receipt: dict, north_m: float, minus_east_m: float) -> f
         east_west = float(half_extent["east_west"])
         altitude_offset = float(coordinate_frame["origin"]["altitude_offset_m"])
         terrain_xml = Path(receipt["components"]["terrain_xml"])
-        terrain_receipt = load_json(
-            terrain_xml.with_name("terrain-receipt.json"), "terrain receipt"
-        )
-        hfield_path = Path(terrain_receipt["hfield"]["path"])
+        if receipt_path is not None:
+            terrain_xml = resolve_receipt_path(receipt_path, terrain_xml)
+        terrain_receipt_path = terrain_xml.with_name("terrain-receipt.json")
+        terrain_receipt = load_json(terrain_receipt_path, "terrain receipt")
+        hfield_path = resolve_receipt_path(terrain_receipt_path, terrain_receipt["hfield"]["path"])
     except (KeyError, TypeError, ValueError) as error:
         raise RecipeError("City World receipt has no usable terrain hfield") from error
 
@@ -954,14 +957,15 @@ def terrain_height_mjcf(receipt: dict, north_m: float, minus_east_m: float) -> f
 
 
 def initial_body_poses(resolved: dict, receipt: dict | None = None) -> list[dict]:
+    receipt_path = resolved.get("city_receipt")
     if receipt is None:
-        _, _, receipt = city_inputs(resolved["city_receipt"])
+        _, _, receipt = city_inputs(receipt_path)
     poses = []
     for vehicle in resolved["vehicles"]:
         north, minus_east, _, roll, pitch, yaw = vehicle["spawn_mjcf"]
         height = vehicle["spawn_height"]
         if height["mode"] == "terrain_relative":
-            surface = terrain_height_mjcf(receipt, north, minus_east)
+            surface = terrain_height_mjcf(receipt, north, minus_east, receipt_path=receipt_path)
             up = surface + height["value_m"]
         else:
             surface = None

@@ -43,10 +43,9 @@ frames:
   # counter-clockwise from east) maps to an MJCF yaw of yaw_deg - 90.
 
 # --- Receipt (build/world/city-world-receipt.json, JSON) ---------------------------
-# Dotted names are nested keys. Paths are absolute: tools resolve a relative
-# path differently (against the working directory or the receipt), so a
-# producer writes absolute paths (tools/portable_urban_car.py rewrites them
-# when a bundle moves).
+# Dotted names are nested keys. Write paths relative to the JSON file that
+# contains them, with '/' separators. Readers also accept legacy absolute paths.
+# A terrain or collider receipt uses its own directory as the base.
 receipt:
   required:
     schema_version: {type: integer, equals: 1}

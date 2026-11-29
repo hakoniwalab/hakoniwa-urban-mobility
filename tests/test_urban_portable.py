@@ -279,6 +279,44 @@ class BundleTest(unittest.TestCase):
         self.assertFalse(any("/build/source" in item for item in files))
         self.assertEqual(missing, [])
 
+    def test_relative_registration_is_bundled_and_refreshed_on_unpack(self):
+        import urban_assets
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "source"
+            work, _ = _demo_workspace(source)
+            asset_path = work / "urban/assets/cities/c1.asset.yaml"
+            receipt = work / "urban/studio-cities/c1/build/world/city-world-receipt.json"
+            manifest = urban_assets.register_city(receipt, directory=work / "urban/assets")
+            self.assertEqual(manifest, asset_path)
+            asset = urban_assets.load_manifest(manifest)
+            self.assertEqual(asset.data["receipt"], "../../studio-cities/c1/build/world/city-world-receipt.json")
+            receipt.write_text(json.dumps({
+                "mjcf": {"path": "city-world.xml"}, "glb": {"path": "city-world.glb"},
+                "components": {"terrain_xml": "../components/terrain/terrain.xml"},
+            }), encoding="utf-8")
+            receipt.with_name("city-world.glb").write_bytes(b"glTF")
+            receipt.with_name("city-world.xml").write_text("<mujoco/>", encoding="utf-8")
+            terrain = receipt.parent.parent / "components/terrain"
+            terrain.mkdir(parents=True)
+            (terrain / "terrain.xml").write_text("<mujoco/>", encoding="utf-8")
+            (terrain / "terrain.hf").write_bytes(b"fixture")
+            (terrain / "terrain-receipt.json").write_text(
+                json.dumps({"hfield": {"path": "terrain.hf"}}), encoding="utf-8")
+
+            bundle = root / "data.zip"
+            spec = {"include": [manifest.relative_to(work).as_posix()]}
+            metadata = urban_portable.write_bundle(spec, work, source, bundle)
+            self.assertEqual(metadata["tokenized"], [])
+            target = root / "release/work"
+            urban_portable.unpack_bundle(bundle, target, root / "release")
+            asset = urban_assets.load_manifest(target / manifest.relative_to(work))
+            restored = asset.resolve(asset.data["receipt"])
+            self.assertEqual(restored, target / receipt.relative_to(work))
+            self.assertEqual(asset.data["version"], restored.stat().st_mtime_ns)
+            self.assertTrue((target / terrain.relative_to(work) / "terrain.hf").is_file())
+
     def test_unpack_fills_the_paths_and_a_moved_folder_is_rewritten(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
