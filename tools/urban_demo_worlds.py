@@ -302,7 +302,7 @@ def install_recipe(source: Path, target: Path, force: bool = False) -> Path:
     if target.is_file() and target.read_text(encoding="utf-8") != text and not force:
         raise DemoWorldError(f"Recipe {target} はもうあって内容が違います（置き換えるときは --force）")
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(text, encoding="utf-8")
+    target.write_text(text, encoding="utf-8", newline="\n")
     return target
 
 

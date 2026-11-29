@@ -176,7 +176,7 @@ def configure(args: argparse.Namespace) -> int:
     }
     with tempfile.TemporaryDirectory(prefix="urban-route-preview-") as directory:
         request_path = Path(directory) / "request.json"
-        request_path.write_text(json.dumps(request), encoding="utf-8")
+        request_path.write_text(json.dumps(request), encoding="utf-8", newline="\n")
         result = subprocess.run(
             [str(city_python), str(Path(__file__).resolve()), "_worker", str(request_path)],
             cwd=ROOT,
@@ -425,10 +425,10 @@ def _worker(request_path: Path) -> int:
         "vehicles": [],
     }
     (output / "scene-config.json").write_text(
-        json.dumps(scene_config, indent=2) + "\n", encoding="utf-8"
+        json.dumps(scene_config, indent=2) + "\n", encoding="utf-8", newline="\n"
     )
-    (output / "vehicle-types.json").write_text("{}\n", encoding="utf-8")
-    (output / "pdu.json").write_text("{}\n", encoding="utf-8")
+    (output / "vehicle-types.json").write_text("{}\n", encoding="utf-8", newline="\n")
+    (output / "pdu.json").write_text("{}\n", encoding="utf-8", newline="\n")
     viewer_config = {
         "version": "1.0",
         "three": {
@@ -444,7 +444,7 @@ def _worker(request_path: Path) -> int:
         "stateInput": {"mode": "none"},
     }
     (output / "viewer-config.json").write_text(
-        json.dumps(viewer_config, indent=2) + "\n", encoding="utf-8"
+        json.dumps(viewer_config, indent=2) + "\n", encoding="utf-8", newline="\n"
     )
     viewer_url = (
         f"http://127.0.0.1:{urban_manifest.port('viewer-http')}/hakoniwa-map-viewer/src/client/index.html"
@@ -455,7 +455,7 @@ def _worker(request_path: Path) -> int:
     )
     if projection := projection_query(frame):
         viewer_url += "&" + urlencode(projection)
-    (output / "viewer-url.txt").write_text(viewer_url + "\n", encoding="utf-8")
+    (output / "viewer-url.txt").write_text(viewer_url + "\n", encoding="utf-8", newline="\n")
     validation = {
         "schema_version": 1,
         "scenario": str(Path(request["scenario_path"])),
@@ -491,7 +491,7 @@ def _worker(request_path: Path) -> int:
         "overlay_glb": str(overlay_path),
     }
     (output / "route-validation.json").write_text(
-        json.dumps(validation, indent=2) + "\n", encoding="utf-8"
+        json.dumps(validation, indent=2) + "\n", encoding="utf-8", newline="\n"
     )
     print(
         f"OK: route={route.length:.2f} m, min_turn_radius={minimum_radius:.2f} m, "

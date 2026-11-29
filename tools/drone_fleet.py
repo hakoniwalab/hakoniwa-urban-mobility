@@ -141,7 +141,7 @@ def configure(drone_root: Path, recipe_path: Path) -> int:
         altitude_mode="route-clearance",
         launch_area=launch_area(recipe),
     )
-    (paths.recipe_config / RECIPE_FILE).write_text(json.dumps(recipe, indent=2) + "\n", encoding="utf-8")
+    (paths.recipe_config / RECIPE_FILE).write_text(json.dumps(recipe, indent=2) + "\n", encoding="utf-8", newline="\n")
     plan = marker["flight_plan"]
     print("Urban Drone fleet configured")
     print(f"Fleet      : {recipe['fleet']} ({recipe['drone_count']} drones, {recipe['process_count']} process(es))")
@@ -163,7 +163,7 @@ def clean_shared_memory_on_start(launcher_path: Path) -> None:
     (another asset layout) must not be reused."""
     launcher = json.loads(launcher_path.read_text(encoding="utf-8"))
     launcher["runtime"] = hakoniwa_runtime.launcher_runtime()
-    launcher_path.write_text(json.dumps(launcher, indent=2) + "\n", encoding="utf-8")
+    launcher_path.write_text(json.dumps(launcher, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 def launcher_writer():

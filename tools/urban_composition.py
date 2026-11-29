@@ -475,7 +475,7 @@ def _assign_route_cars(composition_path: Path, vehicles: tuple[Vehicle, ...]) ->
         if not target.is_file():
             target.parent.mkdir(parents=True, exist_ok=True)
             staging = target.with_suffix(".partial.yaml")
-            staging.write_text(text, encoding="utf-8")
+            staging.write_text(text, encoding="utf-8", newline="\n")
             staging.replace(target)
         for name in chosen:
             replacement[name] = str(target)

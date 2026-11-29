@@ -283,7 +283,7 @@ def load_models(mjcf: Path, *, cache_dir: Path = CACHE_DIR, mujoco=None) -> list
         sources = []
         for index, text in enumerate(texts):
             source = staging / f"chunk-{index:02d}.xml"
-            source.write_text(text, encoding="utf-8")
+            source.write_text(text, encoding="utf-8", newline="\n")
             sources.append(source)
         if total == 1:
             compile_chunk(sources[0], staging / names[0])
@@ -305,7 +305,7 @@ def load_models(mjcf: Path, *, cache_dir: Path = CACHE_DIR, mujoco=None) -> list
             source.unlink()
         (staging / "manifest.json").write_text(
             json.dumps({"layout": CACHE_LAYOUT, "mjcf": str(mjcf), "chunks": names}, indent=2) + "\n",
-            encoding="utf-8",
+            encoding="utf-8", newline="\n",
         )
         shutil.rmtree(cached, ignore_errors=True)
         staging.replace(cached)

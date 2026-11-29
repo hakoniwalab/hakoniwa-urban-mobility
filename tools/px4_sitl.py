@@ -90,7 +90,10 @@ def cmd_prepare(args: argparse.Namespace) -> int:
     config = json.loads((HEXA_PX4_ROOT / "drone_config_0.json").read_text(encoding="utf-8"))
     config["components"]["droneDynamics"]["mujoco"]["modelPath"] = str(drone_config_dir / "drone.xml")
     config["controller"]["paramFilePath"] = str(drone_config_dir / "controller-params.txt")
-    (drone_config_dir / "drone_config_0.json").write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
+    (drone_config_dir / "drone_config_0.json").write_text(
+        json.dumps(config, indent=2) + "\n",
+        encoding="utf-8", newline="\n",
+    )
 
     # The release binary in the drone-core checkout is not executable; use a copy.
     bin_dir = runtime / "bin"
@@ -116,7 +119,7 @@ def cmd_prepare(args: argparse.Namespace) -> int:
         "drone_config_dir": str(drone_config_dir),
         "aircraft_service": str(service),
     }
-    (runtime / MARKER).write_text(json.dumps(marker, indent=2) + "\n", encoding="utf-8")
+    (runtime / MARKER).write_text(json.dumps(marker, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(f"OK: prepared {runtime}")
     print("Start with: python tools/px4_sitl.py start")
     return 0
@@ -178,7 +181,10 @@ def cmd_start(args: argparse.Namespace) -> int:
         raise SystemExit("the runtime is not prepared. Run: python tools/px4_sitl.py prepare")
     marker = json.loads(marker_path.read_text(encoding="utf-8"))
     launcher_path = runtime / "launcher.json"
-    launcher_path.write_text(json.dumps(launcher_config(marker, args.viewer), indent=2) + "\n", encoding="utf-8")
+    launcher_path.write_text(
+        json.dumps(launcher_config(marker, args.viewer), indent=2) + "\n",
+        encoding="utf-8", newline="\n",
+    )
     if args.foundation is None:
         args.foundation = urban_manifest.work_dir() / "foundation" / "install"
     python = args.foundation / "python" / "bin" / "python"

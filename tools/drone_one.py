@@ -291,7 +291,7 @@ def write_selected_recipe(paths: object, recipe: UrbanDroneRecipe) -> Path:
         "collider_overlay_default": recipe.collider_overlay_default,
         "external_runtime": recipe.external_runtime,
         "drone_spawns": [[name, pose] for name, pose in recipe.drone_spawns],
-    }, indent=2) + "\n", encoding="utf-8")
+    }, indent=2) + "\n", encoding="utf-8", newline="\n")
     return output
 
 
@@ -415,7 +415,7 @@ def patch_launcher(
         service_args = drone_service.setdefault("args", [])
         if "--mujoco-viewer" not in service_args:
             service_args.append("--mujoco-viewer")
-    path.write_text(json.dumps(launcher, indent=2) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(launcher, indent=2) + "\n", encoding="utf-8", newline="\n")
     return path
 
 
@@ -465,7 +465,7 @@ def patch_rc_launcher(path: Path, *, paths: object, drone_root: Path) -> Path:
     for asset in assets:
         if asset.get("name") == "visual-state-publisher":
             asset["depends_on"] = ["drone-service-1"]
-    path.write_text(json.dumps(launcher, indent=2) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(launcher, indent=2) + "\n", encoding="utf-8", newline="\n")
     return path
 
 
@@ -473,7 +473,7 @@ def write_control_mode(paths: object, mode: str) -> Path:
     if mode not in {"fleet-rpc", "ps4-rc"}:
         raise base.RecipeError(f"unsupported Urban Drone control mode: {mode}")
     path = paths.recipe_config / CONTROL_MODE_FILE
-    path.write_text(json.dumps({"mode": mode}, indent=2) + "\n", encoding="utf-8")
+    path.write_text(json.dumps({"mode": mode}, indent=2) + "\n", encoding="utf-8", newline="\n")
     return path
 
 
@@ -544,7 +544,7 @@ def patch_eams_city_viewer(paths: object) -> tuple[Path, Path]:
         for environment in scene.get("environments", [])
         if environment.get("name") != "city-world-colliders"
     ]
-    scene_path.write_text(json.dumps(scene, indent=2) + "\n", encoding="utf-8")
+    scene_path.write_text(json.dumps(scene, indent=2) + "\n", encoding="utf-8", newline="\n")
 
     collider_scene = copy.deepcopy(scene)
     collider_scene["environments"].append({
@@ -564,7 +564,7 @@ def patch_eams_city_viewer(paths: object) -> tuple[Path, Path]:
         "drone_config-city-fleet-colliders.json"
     )
     collider_scene_path.write_text(
-        json.dumps(collider_scene, indent=2) + "\n", encoding="utf-8"
+        json.dumps(collider_scene, indent=2) + "\n", encoding="utf-8", newline="\n"
     )
 
     viewer = json.loads(viewer_path.read_text(encoding="utf-8"))
@@ -572,7 +572,7 @@ def patch_eams_city_viewer(paths: object) -> tuple[Path, Path]:
     fleets = viewer.setdefault("stateInput", {}).setdefault("fleets", {})
     fleets["motorChannels"] = [0, 1, 2, 3, 4, 5]
     fleets["rotorScale"] = 200.0
-    viewer_path.write_text(json.dumps(viewer, indent=2) + "\n", encoding="utf-8")
+    viewer_path.write_text(json.dumps(viewer, indent=2) + "\n", encoding="utf-8", newline="\n")
     collider_viewer = copy.deepcopy(viewer)
     collider_viewer.setdefault("three", {})["sceneConfigPath"] = (
         "./drone_config-city-fleet-colliders.json"
@@ -581,7 +581,7 @@ def patch_eams_city_viewer(paths: object) -> tuple[Path, Path]:
         "viewer-config-fleets-colliders.json"
     )
     collider_viewer_path.write_text(
-        json.dumps(collider_viewer, indent=2) + "\n", encoding="utf-8"
+        json.dumps(collider_viewer, indent=2) + "\n", encoding="utf-8", newline="\n"
     )
     return scene_path, viewer_path
 
@@ -605,10 +605,10 @@ def patch_external_city_viewer(paths: object, contract: dict[str, Any]) -> tuple
     scene["droneTypesPath"] = "./external-drone-types.json"
     for drone in scene.get("drones", []):
         drone["type"] = type_name
-    scene_path.write_text(json.dumps(scene, indent=2) + "\n", encoding="utf-8")
+    scene_path.write_text(json.dumps(scene, indent=2) + "\n", encoding="utf-8", newline="\n")
     viewer = json.loads(viewer_path.read_text(encoding="utf-8"))
     viewer.setdefault("stateInput", {}).setdefault("fleets", {})["motorChannels"] = list(range(rotor_count))
-    viewer_path.write_text(json.dumps(viewer, indent=2) + "\n", encoding="utf-8")
+    viewer_path.write_text(json.dumps(viewer, indent=2) + "\n", encoding="utf-8", newline="\n")
     return scene_path, viewer_path
 
 
@@ -624,7 +624,10 @@ def prepare_external_runtime(marker: dict[str, Any], recipe: UrbanDroneRecipe, p
     result_path = output / "runtime.json"
     spawn_path = output / "spawn.json"
     output.mkdir(parents=True, exist_ok=True)
-    spawn_path.write_text(json.dumps({name: pose for name, pose in recipe.spawns()}, indent=2) + "\n", encoding="utf-8")
+    spawn_path.write_text(
+        json.dumps({name: pose for name, pose in recipe.spawns()}, indent=2) + "\n",
+        encoding="utf-8", newline="\n",
+    )
     command = ([sys.executable, str(program)] if program.suffix == ".py" else [str(program)])
     subprocess.run(command + args + [
         "--output", str(output), "--city-mjcf", str(Path(marker["city_world"]["mjcf"])),
@@ -654,13 +657,16 @@ def prepare_external_runtime(marker: dict[str, Any], recipe: UrbanDroneRecipe, p
     for config_path in sorted(config_dir.glob("drone_config_*.json")):
         config = json.loads(config_path.read_text(encoding="utf-8"))
         select_compiled_mujoco_model(config, runtime_mjb)
-        config_path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
+        config_path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8", newline="\n")
     marker["runtime_model"] = {"format": "mjb", "path": str(runtime_mjb), "mirror_model": str(body_xml), "compiled_validation": compiled}
     marker["external_runtime"] = {
         "config_dir": str(config_dir), "service_config": str(service_config),
         "service_executable": str(service_executable), "drone_root": str(runtime_root),
     }
-    (paths.recipe_config / "mujoco-city-fleet.json").write_text(json.dumps(marker, indent=2) + "\n", encoding="utf-8")
+    (paths.recipe_config / "mujoco-city-fleet.json").write_text(
+        json.dumps(marker, indent=2) + "\n",
+        encoding="utf-8", newline="\n",
+    )
     return runtime_mjb
 
 
@@ -677,7 +683,7 @@ def patch_external_launcher(path: Path, paths: object) -> Path:
         arguments[0] = runtime["config_dir"]
     else:
         arguments.append(runtime["config_dir"])
-    path.write_text(json.dumps(launcher, indent=2) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(launcher, indent=2) + "\n", encoding="utf-8", newline="\n")
     return path
 
 
@@ -804,7 +810,7 @@ def apply_fault_injection(path: Path, paths: object) -> Path:
     robot_name = robot_names[0]
     urban_fault_injection.add_to_bridge(target, robot_names, disturb_type)
     args[index] = str(target)
-    path.write_text(json.dumps(launcher, indent=2) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(launcher, indent=2) + "\n", encoding="utf-8", newline="\n")
 
     rotors = urban_fault_injection.rotor_count(URBAN_HEXA_ROOT / "drone_config_0.json")
     viewer_config = paths.recipe_root / "web/map-viewer/thirdparty/hakoniwa-threejs-drone/config"
@@ -932,7 +938,7 @@ def materialize_eams_controller_params(
         if key not in seen:
             lines.append(f"{key} {value}")
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    output.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     return output
 
 
@@ -1046,7 +1052,8 @@ def compose_drone_city_model(
         bodies[name].set("sleep", "never")
 
     ET.indent(tree, space="  ")
-    tree.write(output, encoding="utf-8", xml_declaration=True)
+    with open(output, "wb") as stream:
+        tree.write(stream, encoding="utf-8", xml_declaration=True)
 
 
 def _top_level_body_names(model_path: Path) -> list[str]:
@@ -1104,7 +1111,8 @@ def materialize_eams_city_model(
     ET.indent(tree, space="  ")
     # One Drone's body: the Car world's mirror model, and the World's Drone
     # when it flies alone.
-    tree.write(body_only, encoding="utf-8", xml_declaration=True)
+    with open(body_only, "wb") as stream:
+        tree.write(stream, encoding="utf-8", xml_declaration=True)
 
     fleet_path = Path(marker["fleet_config"])
     fleet_config = json.loads(fleet_path.read_text(encoding="utf-8"))
@@ -1121,7 +1129,8 @@ def materialize_eams_city_model(
             worldbody.append(_prefixed(hexa_body, _body_prefix(index)))
         ET.indent(tree, space="  ")
         world_bodies = process_dir / "hexa-fleet-body.xml"
-        tree.write(world_bodies, encoding="utf-8", xml_declaration=True)
+        with open(world_bodies, "wb") as stream:
+            tree.write(stream, encoding="utf-8", xml_declaration=True)
     drone_body_names = [
         f"{_body_prefix(index)}drone_base" if len(drones) > 1 else "drone_base"
         for index in range(1, len(drones) + 1)
@@ -1163,7 +1172,7 @@ def materialize_eams_city_model(
             "backendType": "adapter-hakoniwa",
             "paramFilePath": parameter_path.name,
         })
-    runtime_type_path.write_text(json.dumps(type_config, indent=2) + "\n", encoding="utf-8")
+    runtime_type_path.write_text(json.dumps(type_config, indent=2) + "\n", encoding="utf-8", newline="\n")
 
     for index, drone in enumerate(drones, 1):
         prefix = _body_prefix(index) if len(drones) > 1 else ""
@@ -1172,7 +1181,7 @@ def materialize_eams_city_model(
             "propNames": [f"{prefix}prop{rotor}" for rotor in range(1, 7)],
         }
         fleet_config["types"][drone["type"]] = str(runtime_type_path)
-    fleet_path.write_text(json.dumps(fleet_config, indent=2) + "\n", encoding="utf-8")
+    fleet_path.write_text(json.dumps(fleet_config, indent=2) + "\n", encoding="utf-8", newline="\n")
 
     marker["runtime_model"] = {
         "format": "mjb",
@@ -1186,7 +1195,7 @@ def materialize_eams_city_model(
     }
     marker["type_config"] = str(runtime_type_path)
     marker_path = paths.recipe_config / "mujoco-city-fleet.json"
-    marker_path.write_text(json.dumps(marker, indent=2) + "\n", encoding="utf-8")
+    marker_path.write_text(json.dumps(marker, indent=2) + "\n", encoding="utf-8", newline="\n")
     return runtime_mjb
 
 
@@ -1243,7 +1252,7 @@ def set_runtime_spawn(
         drone["position_meter"] = runtime["fleet_position_meter"]
         drone["angle_degree"] = [0.0, 0.0, runtime["fleet_yaw_degree"]]
         runtime_spawns[name] = runtime
-    fleet_path.write_text(json.dumps(fleet_config, indent=2) + "\n", encoding="utf-8")
+    fleet_path.write_text(json.dumps(fleet_config, indent=2) + "\n", encoding="utf-8", newline="\n")
     marker["flight_plan"]["runtime_spawn"] = runtime_spawns[spawns[0][0]]
     marker["flight_plan"]["runtime_spawns"] = runtime_spawns
     return fleet_path
@@ -1256,7 +1265,7 @@ def refresh_runtime_spawn(paths: object, recipe: UrbanDroneRecipe) -> Path:
         raise base.RecipeError("Urban Drone is not configured; run configure first")
     marker = json.loads(marker_path.read_text(encoding="utf-8"))
     fleet_path = set_runtime_spawn(marker, recipe.spawns())
-    marker_path.write_text(json.dumps(marker, indent=2) + "\n", encoding="utf-8")
+    marker_path.write_text(json.dumps(marker, indent=2) + "\n", encoding="utf-8", newline="\n")
     return fleet_path
 
 
