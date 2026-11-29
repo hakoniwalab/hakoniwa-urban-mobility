@@ -53,7 +53,7 @@ def apply(work: Path, composition, launcher: dict, conductor: str) -> None:
             entry["box"] = people_sim.vehicle_box(car.asset.data)
         vehicles[car.name] = entry
     world = config / "people-world.xml"
-    world.write_text(people_sim.world_xml(resolved, city, vehicles), encoding="utf-8")
+    world.write_text(people_sim.world_xml(resolved, city, vehicles), encoding="utf-8", newline="\n")
     world_mjb = people_sim.compile_world(world)
     fleet_types = work / "config/car/urban-fleet-state-pdutypes.json"
     pdus = people_sim.pdu_files(resolved, config, (multi_car.FLEET_PDU_ROBOT, fleet_types))
@@ -153,7 +153,8 @@ def apply_rpc(work: Path, composition, launcher: dict, conductor: str) -> list[s
         for element in [] if source_actuator is None else list(source_actuator):
             actuator.append(element)
     ET.indent(tree, space="  ")
-    tree.write(xml_path, encoding="utf-8", xml_declaration=True)
+    with open(xml_path, "wb") as stream:
+        tree.write(stream, encoding="utf-8", xml_declaration=True)
 
     manifest_path = root_dir / "urban-car-asset-manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -210,10 +211,13 @@ def add_to_viewer(config: Path, people: list[dict], state_types: Path) -> None:
     if not (bridge / "bridge/bridge.json").is_file():
         return  # no browser visualization
     robot = people_sim.STATE_ROBOT
-    (bridge / "pdu/people-state-pdutypes.json").write_text(state_types.read_text(encoding="utf-8"), encoding="utf-8")
+    (bridge / "pdu/people-state-pdutypes.json").write_text(
+        state_types.read_text(encoding="utf-8"),
+        encoding="utf-8", newline="\n",
+    )
     command_types = state_types.parent / "people-command-pdutypes.json"
     (bridge / "pdu/people-command-pdutypes.json").write_text(
-        command_types.read_text(encoding="utf-8"), encoding="utf-8")
+        command_types.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
     pdudef_path = bridge / "pdu/urban-visual-state.json"
     pdudef = json.loads(pdudef_path.read_text(encoding="utf-8"))
     pdudef["paths"] = [p for p in pdudef["paths"] if p["id"] not in {"people-state", "people-command"}] + [

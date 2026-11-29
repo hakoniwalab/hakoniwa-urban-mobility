@@ -227,5 +227,5 @@ def patch_launcher(path: Path, *, recipe_root: Path, drone_root: Path, marker: d
         })
     index = names.index(SERVICE_ASSET)
     launcher["assets"] = [*assets[:index], *px4_assets, *assets[index:]]
-    path.write_text(json.dumps(launcher, indent=2) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(launcher, indent=2) + "\n", encoding="utf-8", newline="\n")
     return path

@@ -495,7 +495,7 @@ def collect_plant(source_bin: Path | None = None, destination: Path = PLANT_BIN,
     shutil.copy2(plant, destination / plant.name)
     for dll in sorted(source_bin.glob("*.dll")):
         shutil.copy2(dll, destination / dll.name)
-    (destination / PLANT_FEATURES).write_text(json.dumps(features, indent=2) + "\n", encoding="utf-8")
+    (destination / PLANT_FEATURES).write_text(json.dumps(features, indent=2) + "\n", encoding="utf-8", newline="\n")
     _say(f"Collected the Urban Car plant and {len(list(source_bin.glob('*.dll')))} DLLs from {source_bin}")
     return destination / plant.name
 
@@ -749,7 +749,7 @@ def relocate_core_config(foundation: Path = FOUNDATION) -> Path:
     mmap.mkdir(parents=True, exist_ok=True)
     if payload.get("core_mmap_path") != mmap.as_posix():
         payload["core_mmap_path"] = mmap.as_posix()
-        config.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        config.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     return mmap
 
 
@@ -830,7 +830,7 @@ def refresh_city_versions(work: Path, receipts: set[Path] | None = None) -> list
         version = receipt.stat().st_mtime_ns
         if data.get("version") != version:
             data["version"] = version
-            manifest.write_text(dump_yaml(data), encoding="utf-8")
+            manifest.write_text(dump_yaml(data), encoding="utf-8", newline="\n")
             updated.append(manifest)
     return updated
 
@@ -908,7 +908,8 @@ def install_demo_data(bundle: Path, work: Path, package_root: Path, os_name: str
         action = "unpacked"
     stamp.parent.mkdir(parents=True, exist_ok=True)
     stamp.write_text(json.dumps({"layout_version": LAYOUT_VERSION, "bundle_id": manifest["bundle_id"],
-                                 "package_root": current}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                                 "package_root": current}, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8", newline="\n")
     return action
 
 

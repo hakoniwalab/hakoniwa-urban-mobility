@@ -533,7 +533,7 @@ def save_scenario(scenario_id: str, scenario: dict) -> dict:
     USER_SCENARIOS.mkdir(parents=True, exist_ok=True)
     path = USER_SCENARIOS / f"{scenario_id}.yaml"
     staging = path.with_suffix(".partial.yaml")
-    staging.write_text(yaml.safe_dump(scenario, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    staging.write_text(yaml.safe_dump(scenario, sort_keys=False, allow_unicode=True), encoding="utf-8", newline="\n")
     sys.path.insert(0, str(ROOT / "apps/car"))
     try:
         from scenario_executor import ScenarioError, load_scenario
@@ -635,7 +635,7 @@ def save_flight(flight_id: str, flight: dict) -> dict:
     USER_SCENARIOS.mkdir(parents=True, exist_ok=True)
     path = USER_SCENARIOS / f"{flight_id}.yaml"
     staging = path.with_suffix(".partial.yaml")
-    staging.write_text(yaml.safe_dump(flight, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    staging.write_text(yaml.safe_dump(flight, sort_keys=False, allow_unicode=True), encoding="utf-8", newline="\n")
     try:
         sys.path.insert(0, str(ROOT / "apps/drone"))
         try:
@@ -717,7 +717,7 @@ def repair_saved_composition(path: Path) -> list[str]:
         raise StudioError(f"{exc}。Compose で開いて、ファイルを指定し直してください。") from exc
     if repaired == data:
         return []
-    path.write_text(yaml.safe_dump(repaired, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    path.write_text(yaml.safe_dump(repaired, sort_keys=False, allow_unicode=True), encoding="utf-8", newline="\n")
     return [f"[studio] {path.name} のファイル参照を保存先に合わせて修正しました（例と同じファイルを ${{repo:...}} で参照）"]
 
 
@@ -739,7 +739,7 @@ def save_composition(composition_id: str, composition: dict) -> dict:
     USER_COMPOSITIONS.mkdir(parents=True, exist_ok=True)
     path = USER_COMPOSITIONS / f"{composition_id}.yaml"
     staging = path.with_suffix(".partial.yaml")
-    staging.write_text(yaml.safe_dump(composition, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    staging.write_text(yaml.safe_dump(composition, sort_keys=False, allow_unicode=True), encoding="utf-8", newline="\n")
     try:
         selected = urban_simulation.plan(staging)
     except urban_simulation.SimulationError as exc:
@@ -1660,7 +1660,7 @@ def start(port: int, open_browser: bool, state_dir: Path = STATE_DIR) -> int:
     url = f"http://127.0.0.1:{port}/"
     state = {"app": APP_NAME, "pid": health["pid"], "port": port, "url": url, "log": str(log),
              "started": time.strftime("%Y-%m-%dT%H:%M:%S")}
-    _state_file(state_dir).write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+    _state_file(state_dir).write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(f"Urban Studio started: {url} (pid {health['pid']})")
     if lan := lan_url(url, lan_address()):
         print(f"  from a phone or another PC on this network: {lan}")

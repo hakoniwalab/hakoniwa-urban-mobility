@@ -745,7 +745,7 @@ def _materialize_three_phase_city_show(
                 indent=2,
             )
             + "\n",
-            encoding="utf-8",
+            encoding="utf-8", newline="\n",
         )
         generated_entries.append(
             {"id": formation_id, "path": f"formations/{output_name}"}
@@ -761,7 +761,7 @@ def _materialize_three_phase_city_show(
         for formation_id in ("CHIIKAWA", "HACHIWARE", "USAGI")
     ]
     show.setdefault("meta", {})["city_show_phases"] = 3
-    show_path.write_text(json.dumps(show, indent=2) + "\n", encoding="utf-8")
+    show_path.write_text(json.dumps(show, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 def _rotate_formation_files(
@@ -817,7 +817,7 @@ def _rotate_formation_files(
         payload["audience_tilt_deg"] = tilt_deg
         payload["audience_tilt_axis"] = "ROS-Y after map rotation"
         formation_path.write_text(
-            json.dumps(payload, indent=2) + "\n", encoding="utf-8"
+            json.dumps(payload, indent=2) + "\n", encoding="utf-8", newline="\n"
         )
 
 
@@ -875,7 +875,7 @@ def _generate_base_fleet_xml(
         drone_count,
     )
     destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text(xml, encoding="utf-8")
+    destination.write_text(xml, encoding="utf-8", newline="\n")
 
 
 def _remove_demo_landmarks(root: ET.Element) -> list[str]:
@@ -928,7 +928,8 @@ def _prepare_base_fleet_xml(
             f"generated drone body contract mismatch: expected={expected}, actual={names}"
         )
     ET.indent(tree, space="  ")
-    tree.write(path, encoding="utf-8", xml_declaration=True)
+    with open(path, "wb") as stream:
+        tree.write(stream, encoding="utf-8", xml_declaration=True)
     return {"drone_body_names": names, "removed_demo_landmarks": removed_landmarks}
 
 
@@ -1041,7 +1042,7 @@ def build_shared_model(
         "compiled_model": compiled,
     }
     receipt_path = output_dir / "receipt.json"
-    receipt_path.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+    receipt_path.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8", newline="\n")
     return receipt
 
 
@@ -1079,7 +1080,7 @@ def _compile_cached(xml_path: Path, mjb_path: Path, library_path: Path) -> dict[
     partial = cached_mjb.with_suffix(f".{os.getpid()}.partial")
     shutil.copyfile(mjb_path, partial)
     partial.replace(cached_mjb)
-    cached_receipt.write_text(json.dumps(compiled, indent=2) + "\n", encoding="utf-8")
+    cached_receipt.write_text(json.dumps(compiled, indent=2) + "\n", encoding="utf-8", newline="\n")
     return {**compiled, "cache": {"hit": False, "key": key}}
 
 
@@ -1116,7 +1117,7 @@ def build_process_models(
     }
     receipt_path = output_dir / "receipt.json"
     receipt_path.write_text(
-        json.dumps(aggregate, indent=2) + "\n", encoding="utf-8"
+        json.dumps(aggregate, indent=2) + "\n", encoding="utf-8", newline="\n"
     )
     return aggregate
 
@@ -1150,7 +1151,8 @@ def build_flat_shared_model(
     ground.set("pos", f"0 0 {ground_height_m:.12g}")
     ground.set("size", "1000 1000 .01")
     ET.indent(tree, space="  ")
-    tree.write(model_xml, encoding="utf-8", xml_declaration=True)
+    with open(model_xml, "wb") as stream:
+        tree.write(stream, encoding="utf-8", xml_declaration=True)
     try:
         compiled = compile_mujoco_xml(
             model_xml, model_mjb, find_mujoco_library(drone_root)
@@ -1181,7 +1183,7 @@ def build_flat_shared_model(
         "compiled_model": compiled,
     }
     (output_dir / "receipt.json").write_text(
-        json.dumps(receipt, indent=2) + "\n", encoding="utf-8"
+        json.dumps(receipt, indent=2) + "\n", encoding="utf-8", newline="\n"
     )
     return receipt
 
@@ -1218,7 +1220,7 @@ def build_flat_process_models(
         "process_models": process_models,
     }
     (output_dir / "receipt.json").write_text(
-        json.dumps(aggregate, indent=2) + "\n", encoding="utf-8"
+        json.dumps(aggregate, indent=2) + "\n", encoding="utf-8", newline="\n"
     )
     return aggregate
 
@@ -1303,7 +1305,7 @@ def materialize_fleet_config(
     location["latitude"] = origin["latitude"]
     location["longitude"] = origin["longitude"]
     location["altitude"] = origin["altitude_offset_m"]
-    type_output.write_text(json.dumps(type_config, indent=2) + "\n", encoding="utf-8")
+    type_output.write_text(json.dumps(type_config, indent=2) + "\n", encoding="utf-8", newline="\n")
 
     fleet = recipe_config / "drone" / "fleets" / "api-current.json"
     service = (
@@ -1436,9 +1438,9 @@ def materialize_fleet_config(
             spawn["x_m"], spawn["y_m"], local_z_m
         )
         spawn["body_origin_height_m"] = local_z_m
-    fleet.write_text(json.dumps(fleet_config, indent=2) + "\n", encoding="utf-8")
+    fleet.write_text(json.dumps(fleet_config, indent=2) + "\n", encoding="utf-8", newline="\n")
     options["base_alt"] = flight_altitude_m
-    show_path.write_text(json.dumps(show, indent=2) + "\n", encoding="utf-8")
+    show_path.write_text(json.dumps(show, indent=2) + "\n", encoding="utf-8", newline="\n")
 
     process_type_configs: list[str] = []
     if process_count > 1:
@@ -1494,7 +1496,7 @@ def materialize_fleet_config(
                 "modelPath"
             ] = str(process_model_path)
             process_type_output.write_text(
-                json.dumps(process_type, indent=2) + "\n", encoding="utf-8"
+                json.dumps(process_type, indent=2) + "\n", encoding="utf-8", newline="\n"
             )
             partition_path = (
                 recipe_config
@@ -1505,7 +1507,7 @@ def materialize_fleet_config(
             partition = json.loads(partition_path.read_text(encoding="utf-8"))
             partition["types"]["api-mujoco-city"] = str(process_type_relative)
             partition_path.write_text(
-                json.dumps(partition, indent=2) + "\n", encoding="utf-8"
+                json.dumps(partition, indent=2) + "\n", encoding="utf-8", newline="\n"
             )
             process_type_configs.append(str(process_type_output))
 
@@ -1590,7 +1592,7 @@ def materialize_fleet_config(
         "city_world": city,
     }
     marker_path = recipe_config / "mujoco-city-fleet.json"
-    marker_path.write_text(json.dumps(marker, indent=2) + "\n", encoding="utf-8")
+    marker_path.write_text(json.dumps(marker, indent=2) + "\n", encoding="utf-8", newline="\n")
     return marker
 
 
@@ -1705,7 +1707,7 @@ def materialize_flat_fleet_config(
     location["longitude"] = float(origin["longitude"])
     location["altitude"] = float(origin["altitude_offset_m"])
     type_output.write_text(
-        json.dumps(type_config, indent=2) + "\n", encoding="utf-8"
+        json.dumps(type_config, indent=2) + "\n", encoding="utf-8", newline="\n"
     )
 
     fleet = recipe_config / "drone" / "fleets" / "api-current.json"
@@ -1763,7 +1765,7 @@ def materialize_flat_fleet_config(
                 "body_origin_height_m": body_origin_height_m,
             }
         )
-    fleet.write_text(json.dumps(fleet_config, indent=2) + "\n", encoding="utf-8")
+    fleet.write_text(json.dumps(fleet_config, indent=2) + "\n", encoding="utf-8", newline="\n")
 
     process_type_configs: list[str] = []
     if process_count > 1:
@@ -1808,13 +1810,13 @@ def materialize_flat_fleet_config(
                 process_model_path
             )
             process_type_output.write_text(
-                json.dumps(process_type, indent=2) + "\n", encoding="utf-8"
+                json.dumps(process_type, indent=2) + "\n", encoding="utf-8", newline="\n"
             )
             partition_path = recipe_config / "drone" / "fleets" / f"api-current-part{process_index}.json"
             partition = json.loads(partition_path.read_text(encoding="utf-8"))
             partition["types"]["api-mujoco-flat"] = str(process_type_relative)
             partition_path.write_text(
-                json.dumps(partition, indent=2) + "\n", encoding="utf-8"
+                json.dumps(partition, indent=2) + "\n", encoding="utf-8", newline="\n"
             )
             process_type_configs.append(str(process_type_output))
 

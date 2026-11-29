@@ -308,7 +308,7 @@ def configure(resolved: dict) -> int:
         receipt = export_environment(resolved["environment"], work / "world")
     city = city_world(receipt) if receipt else None
     world = config / "people-world.xml"
-    world.write_text(world_xml(resolved, city), encoding="utf-8")
+    world.write_text(world_xml(resolved, city), encoding="utf-8", newline="\n")
     world_mjb = compile_world(world)  # stops here if the world does not load
     pdus = pdu_files(resolved, config)
     multi_car.write_json(config / "people-plant.json", {

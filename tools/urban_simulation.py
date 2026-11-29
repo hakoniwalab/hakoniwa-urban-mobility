@@ -473,7 +473,7 @@ def write_composition_outputs(target: ManagedTarget, config: dict, drone: str | 
     multi_car.write_json(target.tool_config, config)
     if drone is not None:
         target.drone_recipe.parent.mkdir(parents=True, exist_ok=True)
-        target.drone_recipe.write_text(drone, encoding="utf-8")
+        target.drone_recipe.write_text(drone, encoding="utf-8", newline="\n")
     return target.tool_config
 
 
@@ -751,7 +751,7 @@ def materialize_drone_recipe(composition_path: Path) -> Path:
         raise SimulationError(str(exc)) from exc
     path = drone_recipe_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
+    path.write_text(text, encoding="utf-8", newline="\n")
     return path
 
 
@@ -831,7 +831,7 @@ def write_fleet_recipe(composition_path: Path, workspace: Path) -> Path:
         raise SimulationError(str(exc)) from exc
     path = workspace / "config" / FLEET_RECIPE_FILE
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(recipe, indent=2) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(recipe, indent=2) + "\n", encoding="utf-8", newline="\n")
     return path
 
 
@@ -922,7 +922,8 @@ def compose_fpv_city(output: Path, receipt: Path) -> Path:
     body.set("pos", "0 0 0")  # Drone Core places the body from droneDynamics.position_meter
     ET.indent(tree, space="  ")
     body_only = vehicle / "fpv-body.xml"
-    tree.write(body_only, encoding="utf-8", xml_declaration=True)
+    with open(body_only, "wb") as stream:
+        tree.write(stream, encoding="utf-8", xml_declaration=True)
     composed = vehicle / "fpv-city.xml"
     subprocess.run(
         [sys.executable, str(MBODY_COMPOSE), str(body_only), str(city_mjcf), "--output", str(composed), "--no-validate"],

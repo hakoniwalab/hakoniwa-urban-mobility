@@ -292,5 +292,5 @@ def apply_controls_file(launcher_path: Path, recipe_config: Path | None) -> Path
         urban_realtime.apply_pacer(
             launcher, selected["pacer"], drone_services=tuple(selected.get("drone_services", ())),
         )
-    launcher_path.write_text(json.dumps(launcher, indent=2) + "\n", encoding="utf-8")
+    launcher_path.write_text(json.dumps(launcher, indent=2) + "\n", encoding="utf-8", newline="\n")
     return launcher_path

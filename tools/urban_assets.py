@@ -232,7 +232,7 @@ def register_city(receipt: Path, asset_id: str | None = None, directory: Path = 
         "version": receipt.stat().st_mtime_ns,
         "receipt": reference,
     }
-    path.write_text(yaml.safe_dump(manifest, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    path.write_text(yaml.safe_dump(manifest, sort_keys=False, allow_unicode=True), encoding="utf-8", newline="\n")
     return path
 
 
@@ -295,7 +295,7 @@ def register_world(world: Path, asset_id: str | None = None, directory: Path = U
         "version": world.stat().st_mtime_ns,
         "world": world.as_posix(),
     }
-    path.write_text(yaml.safe_dump(manifest, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    path.write_text(yaml.safe_dump(manifest, sort_keys=False, allow_unicode=True), encoding="utf-8", newline="\n")
     return path
 
 

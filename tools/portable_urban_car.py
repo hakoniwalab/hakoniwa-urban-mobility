@@ -37,7 +37,7 @@ def relocate_foundation_config() -> Path:
     payload["core_mmap_path"] = mmap.as_posix()
     config.write_text(
         json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
+        encoding="utf-8", newline="\n",
     )
     return config
 
@@ -88,7 +88,7 @@ def relocate_receipt() -> Path:
         relocated_value = _replace_root(value, source_root, str(build_root))
         path.write_text(
             json.dumps(relocated_value, ensure_ascii=False, indent=2) + "\n",
-            encoding="utf-8",
+            encoding="utf-8", newline="\n",
         )
     receipt = json.loads(template.read_text(encoding="utf-8"))
     relocated = _replace_root(receipt, source_root, str(build_root))
@@ -97,7 +97,7 @@ def relocate_receipt() -> Path:
     output = template
     output.write_text(
         json.dumps(relocated, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
+        encoding="utf-8", newline="\n",
     )
     return output
 
@@ -174,7 +174,7 @@ def prepare() -> int:
                 indent=2,
             )
             + "\n",
-            encoding="utf-8",
+            encoding="utf-8", newline="\n",
         )
     return result.returncode
 

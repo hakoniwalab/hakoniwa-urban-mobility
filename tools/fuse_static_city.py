@@ -34,7 +34,8 @@ def main() -> None:
         for attribute in ("assetdir", "meshdir", "texturedir"):
             compiler.attrib.pop(attribute, None)
     ET.indent(canonical, space="  ")
-    ET.ElementTree(canonical).write(output, encoding="utf-8", xml_declaration=True)
+    with open(output, "wb") as stream:
+        ET.ElementTree(canonical).write(stream, encoding="utf-8", xml_declaration=True)
     print(f"City fusestatic: {model.nbody} bodies")
 
 

@@ -91,7 +91,7 @@ def load_json(path: Path, label: str) -> dict:
 
 def write_json(path: Path, value: object) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 def workspace_url(path: Path) -> str:
@@ -1367,7 +1367,8 @@ def materialize_vehicle_fleet_model(
             })
 
     ET.indent(tree, space="  ")
-    tree.write(output_xml, encoding="utf-8", xml_declaration=True)
+    with open(output_xml, "wb") as stream:
+        tree.write(stream, encoding="utf-8", xml_declaration=True)
 
 
 def _materialize_vehicle_configs(work: Path, vehicle: dict) -> tuple[list[dict], list[dict]]:
@@ -1574,7 +1575,7 @@ def materialize_runtime(
     command_types_path = work / "urban-car-command-pdutypes.json"
     state_types_path = work / "urban-fleet-state-pdutypes.json"
     command_types_path.write_text(
-        json.dumps(command_pdu_types, indent=2) + "\n", encoding="utf-8"
+        json.dumps(command_pdu_types, indent=2) + "\n", encoding="utf-8", newline="\n"
     )
     step_friction_vehicles = {
         vehicle["name"] for vehicle in vehicles if vehicle.get("tire_friction") == "ackermann_step"
@@ -1583,7 +1584,7 @@ def materialize_runtime(
     if step_friction_vehicles:
         write_json(step_types_path, [item for item in command_pdu_types if item["name"] != TIRE_FRICTION_PDU])
     state_types_path.write_text(
-        json.dumps(state_pdu_types, indent=2) + "\n", encoding="utf-8"
+        json.dumps(state_pdu_types, indent=2) + "\n", encoding="utf-8", newline="\n"
     )
     pdu_def = {
         "paths": [
@@ -1854,7 +1855,7 @@ def materialize_browser_visualization(
 
     state_types_path = bridge_root / "pdu/urban-fleet-state-pdutypes.json"
     state_types_path.parent.mkdir(parents=True, exist_ok=True)
-    state_types_path.write_text(json.dumps(state_types, indent=2) + "\n", encoding="utf-8")
+    state_types_path.write_text(json.dumps(state_types, indent=2) + "\n", encoding="utf-8", newline="\n")
     browser_pdu_def = {
         "paths": [{
             "id": "urban-fleet-state",

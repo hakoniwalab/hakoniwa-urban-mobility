@@ -116,7 +116,7 @@ def _write_terrain(terrain_dir: Path, half_ns: float, half_ew: float, rgba) -> t
         '  <worldbody>\n'
         f'    <geom name="plateau_ground" type="hfield" hfield="plateau_terrain" pos="0 0 0" rgba="{_numbers(rgba)}"/>\n'
         '  </worldbody>\n</mujoco>\n',
-        encoding="utf-8",
+        encoding="utf-8", newline="\n",
     )
     (terrain_dir / "terrain-receipt.json").write_text(json.dumps({
         "schema_version": 1,
@@ -130,7 +130,7 @@ def _write_terrain(terrain_dir: Path, half_ns: float, half_ew: float, rgba) -> t
         "altitude_offset_m": 0.0,
         "hfield": {"path": str(hfield), "sha256": _sha256(hfield)},
         "mjcf": str(terrain_xml),
-    }, indent=2) + "\n", encoding="utf-8")
+    }, indent=2) + "\n", encoding="utf-8", newline="\n")
     return terrain_xml, hfield
 
 
@@ -153,7 +153,7 @@ def _write_world_mjcf(path: Path, world, bodies: list[ET.Element], half_ns: floa
     })
     worldbody.extend(bodies)
     ET.indent(root, space="  ")
-    path.write_text(ET.tostring(root, encoding="unicode") + "\n", encoding="utf-8")
+    path.write_text(ET.tostring(root, encoding="unicode") + "\n", encoding="utf-8", newline="\n")
 
 
 def _quat_matrix(quat: str):
@@ -256,7 +256,7 @@ def materialize(world_yaml: Path, *, jobs_dir: Path | None = None) -> Path:
     data = json.loads(terrain_receipt.read_text(encoding="utf-8"))
     data["hfield"]["path"] = str(terrain_xml.with_name("terrain.hf"))
     data["mjcf"] = str(terrain_xml)
-    terrain_receipt.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    terrain_receipt.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
     receipt_path.write_text(json.dumps({
         "schema_version": 1,
         "kind": "plain",
@@ -278,7 +278,7 @@ def materialize(world_yaml: Path, *, jobs_dir: Path | None = None) -> Path:
             "mjcf_geom_counts": {"terrain": 1, "obstacles": len(world.obstacles)},
             "glb_mesh_count": mesh_count,
         },
-    }, indent=2) + "\n", encoding="utf-8")
+    }, indent=2) + "\n", encoding="utf-8", newline="\n")
     return receipt_path
 
 

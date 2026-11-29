@@ -200,7 +200,7 @@ def make_hull_world(source_receipt: Path, bridge: str, out: Path, source_id: str
             "made_by": "hakoniwa-urban-mobility tools/make_hull_comparison_world.py",
         }
         (world / "city-world-receipt.json").write_text(json.dumps(receipt, indent=2, ensure_ascii=False) + "\n",
-                                                       encoding="utf-8")
+                                                       encoding="utf-8", newline="\n")
         if out.exists():
             shutil.rmtree(out)
         os.replace(staging, out)
