@@ -872,11 +872,11 @@ def world_footprints(world_id: str) -> dict:
 
 
 def world_glb(world_id: str) -> Path:
+    from city_world_job import resolve_receipt_path
+
     _, receipt_path = world_receipt(world_id)
     receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
-    path = Path(receipt["glb"]["path"])
-    if not path.is_absolute():
-        path = receipt_path.parent / path
+    path = resolve_receipt_path(receipt_path, receipt["glb"]["path"])
     if not path.is_file():
         raise StudioError(f"World {world_id} has no GLB: {path}", HTTPStatus.NOT_FOUND)
     return path
@@ -1254,7 +1254,7 @@ def studio_city_jobs() -> list[dict]:
     import urban_assets
 
     registered = {
-        Path(asset.data["receipt"]).resolve(): asset.data.get("version")
+        asset.resolve(asset.data["receipt"]): asset.data.get("version")
         for asset in urban_assets.catalog().values() if asset.kind == "city"
     }
     root = STUDIO_CITY_JOBS

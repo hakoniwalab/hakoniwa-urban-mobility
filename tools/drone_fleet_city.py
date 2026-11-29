@@ -33,6 +33,7 @@ from typing import Any
 
 ROOT = Path(__file__).absolute().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
+from city_world_job import resolve_receipt_path  # noqa: E402
 import urban_manifest  # noqa: E402
 import world_height  # noqa: E402
 
@@ -187,7 +188,7 @@ def _city_visual_max_height(city_receipt_path: Path) -> tuple[float, Path]:
     """
     try:
         city_receipt = json.loads(city_receipt_path.read_text(encoding="utf-8"))
-        buildings_xml = Path(city_receipt["components"]["buildings_xml"]).resolve()
+        buildings_xml = resolve_receipt_path(city_receipt_path, city_receipt["components"]["buildings_xml"])
         glb_receipt_path = buildings_xml.with_name("buildings-glb-receipt.json")
         glb_receipt = json.loads(glb_receipt_path.read_text(encoding="utf-8"))
         maximum = glb_receipt["bounds"]["max"]
@@ -931,6 +932,43 @@ def _prepare_base_fleet_xml(
     return {"drone_body_names": names, "removed_demo_landmarks": removed_landmarks}
 
 
+def _resolve_city_world(source: Path) -> city_drone.CityWorldSource:
+    """Read receipt-relative assets before falling back to the legacy Business Pack loader."""
+    requested = source.expanduser().resolve()
+    if requested.is_dir():
+        receipt_path = requested / "build/world/city-world-receipt.json"
+        if not receipt_path.is_file():
+            receipt_path = requested / "city-world-receipt.json"
+    elif requested.is_file() and requested.name in {"city-world-receipt.json", "city-world.xml", "city-world.glb"}:
+        receipt_path = requested.with_name("city-world-receipt.json")
+    else:
+        return city_drone._resolve_city_world(source)
+
+    try:
+        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+        relative_paths = any(not Path(receipt[key]["path"]).is_absolute() for key in ("mjcf", "glb"))
+    except (OSError, ValueError, KeyError, TypeError):
+        return city_drone._resolve_city_world(source)
+    if not relative_paths:
+        return city_drone._resolve_city_world(source)
+
+    import multi_car
+
+    try:
+        mjcf, glb, receipt = multi_car.city_inputs(receipt_path)
+    except multi_car.RecipeError as exc:
+        raise FleetMujocoError(str(exc)) from exc
+    for key, path in (("mjcf", mjcf), ("glb", glb)):
+        if (expected := receipt[key].get("sha256")) and _sha256(path) != expected:
+            raise FleetMujocoError(f"City World {key} differs from its receipt: {path}")
+    frame = receipt["coordinate_frame"]
+    world_dir = receipt_path.parent
+    job_root = world_dir.parents[1] if world_dir.name == "world" else world_dir
+    origin = {key: float(frame["origin"][key]) for key in ("latitude", "longitude", "altitude_offset_m")}
+    half = {key: float(frame["half_extent_m"][key]) for key in ("north_south", "east_west")}
+    return city_drone.CityWorldSource(requested, job_root, receipt_path, mjcf, glb, origin, half, receipt)
+
+
 def build_shared_model(
     *,
     drone_root: Path,
@@ -945,12 +983,12 @@ def build_shared_model(
     output_dir = output_dir.expanduser().resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
     try:
-        city_world = city_drone._resolve_city_world(city_world_path)
+        city_world = _resolve_city_world(city_world_path)
     except city_drone.RecipeError as exc:
         raise FleetMujocoError(str(exc)) from exc
-    city_receipt = json.loads(city_world.receipt_path.read_text(encoding="utf-8"))
+    city_receipt = city_world.receipt
     terrain_xml_value = city_receipt.get("components", {}).get("terrain_xml")
-    terrain_xml = Path(str(terrain_xml_value)).resolve()
+    terrain_xml = resolve_receipt_path(city_world.receipt_path, str(terrain_xml_value))
     if not terrain_xml.is_file():
         raise FleetMujocoError(
             f"City World receipt does not provide a usable terrain XML: {terrain_xml}"

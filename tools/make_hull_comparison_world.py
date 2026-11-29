@@ -42,6 +42,8 @@ import shutil
 import subprocess
 import sys
 
+from city_world_job import resolve_receipt_path
+
 ROOT = Path(__file__).resolve().parents[1]
 SURFACES = Path("components/bridges/debug/bridge-surfaces.json")   # below the source build
 COLLIDER_VIEW = ("city-world-colliders.glb", "city-world-colliders-receipt.json")
@@ -65,11 +67,9 @@ def source_files(receipt_path: Path) -> dict:
     receipt_path = receipt_path.expanduser().resolve()
     try:
         receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
-        mjcf = Path(receipt["mjcf"]["path"])
+        mjcf = resolve_receipt_path(receipt_path, receipt["mjcf"]["path"])
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise HullWorldError(f"City World の receipt が読めません: {receipt_path}: {exc}") from exc
-    if not mjcf.is_absolute():
-        mjcf = receipt_path.parent / mjcf
     build = mjcf.parent.parent
     # An exported job (Urban's studio-cities) has its own viewer copy; else the build's job has it.
     viewer = next((folder for folder in (receipt_path.parents[2] / "viewer", build.parent / "viewer")
@@ -174,7 +174,23 @@ def make_hull_world(source_receipt: Path, bridge: str, out: Path, source_id: str
         for file_name in COLLIDER_VIEW:
             if (source["viewer"] / file_name).is_file():
                 shutil.copy2(source["viewer"] / file_name, staging / "viewer" / file_name)
-        receipt = dict(source["receipt"])
+        receipt = source["receipt"]
+        # The comparison job still uses these files from the source job.
+        source_receipt = source["receipt_path"]
+        if "world_frame" in receipt:
+            receipt["world_frame"] = str(resolve_receipt_path(source_receipt, receipt["world_frame"]))
+        if "glb" in receipt:
+            receipt["glb"]["path"] = str(resolve_receipt_path(source_receipt, receipt["glb"]["path"]))
+        components = receipt.get("components", {})
+        for key in ("terrain_xml", "buildings_xml"):
+            if key in components:
+                components[key] = str(resolve_receipt_path(source_receipt, components[key]))
+        if "extra_mjcf" in components:
+            components["extra_mjcf"] = [str(resolve_receipt_path(source_receipt, path))
+                                        for path in components["extra_mjcf"]]
+        if "glb_geometry_counts" in components:
+            components["glb_geometry_counts"] = {str(resolve_receipt_path(source_receipt, path)): count
+                                                for path, count in components["glb_geometry_counts"].items()}
         receipt["mjcf"] = {"path": str(out / "build" / "world" / "city-world.xml"), "sha256": _sha256(data)}
         receipt["comparison_only"] = {
             "purpose": "demo 3-3 comparison: one PLATEAU bridge put into MuJoCo as a single mesh (its convex hull collides)",

@@ -29,7 +29,7 @@ MJCF = """<mujoco model="test_world">
 """
 
 
-def make_job(root: Path, name: str = "test-city") -> Path:
+def make_job(root: Path, name: str = "test-city", *, relative: bool = False) -> Path:
     """A City World job that follows the contract; returns its receipt."""
     job = root / name
     world = job / "build/world"
@@ -40,10 +40,13 @@ def make_job(root: Path, name: str = "test-city") -> Path:
     hfield.write_bytes(struct.pack("<ii4f", 2, 2, 10.0, 10.0, 11.0, 11.0))
     (terrain / "terrain.xml").write_text("<mujoco/>", encoding="utf-8")
     (terrain / "terrain-receipt.json").write_text(json.dumps({"hfield": {
-        "path": str(hfield), "sha256": hashlib.sha256(hfield.read_bytes()).hexdigest()}}), encoding="utf-8")
+        "path": hfield.name if relative else str(hfield),
+        "sha256": hashlib.sha256(hfield.read_bytes()).hexdigest(),
+    }}), encoding="utf-8")
     mjcf = world / "city-world.xml"
-    mjcf.write_text(MJCF.format(hf=hfield), encoding="utf-8")
-    glb = world / "city-world.glb"
+    hfield_reference = "../components/terrain/terrain.hf" if relative else hfield
+    mjcf.write_text(MJCF.format(hf=hfield_reference), encoding="utf-8")
+    glb = world / ("model.glb" if relative else "city-world.glb")
     glb.write_bytes(b"glTF-test")
     (job / "viewer/city-world-colliders.glb").write_bytes(b"glTF-test")
     receipt = world / "city-world-receipt.json"
@@ -54,9 +57,10 @@ def make_job(root: Path, name: str = "test-city") -> Path:
             "half_extent_m": {"north_south": 50.0, "east_west": 40.0},
             "coordinate_systems": {"mjcf": "X=North,Y=-East,Z=Up", "glb": "X=East,Y=Up,Z=-North"},
         },
-        "mjcf": {"path": str(mjcf), "sha256": hashlib.sha256(mjcf.read_bytes()).hexdigest()},
-        "glb": {"path": str(glb), "bytes": glb.stat().st_size},
-        "components": {"terrain_xml": str(terrain / "terrain.xml"), "extra_mjcf": []},
+        "mjcf": {"path": mjcf.name if relative else str(mjcf), "sha256": hashlib.sha256(mjcf.read_bytes()).hexdigest()},
+        "glb": {"path": glb.name if relative else str(glb), "bytes": glb.stat().st_size},
+        "components": {"terrain_xml": "../components/terrain/terrain.xml" if relative else str(terrain / "terrain.xml"),
+                       "extra_mjcf": []},
     }), encoding="utf-8")
     return receipt
 
@@ -119,7 +123,7 @@ class CityWorldJobTest(unittest.TestCase):
         (problem,) = self.problems()
         self.assertIn("coordinate_systems.mjcf: must be exactly 'X=North,Y=-East,Z=Up'", problem)
 
-    def test_required_fields_types_and_absolute_paths(self):
+    def test_required_fields_types_and_missing_file(self):
         def change(data):
             del data["coordinate_frame"]["origin"]["latitude"]
             data["coordinate_frame"]["half_extent_m"]["east_west"] = 0
@@ -129,7 +133,7 @@ class CityWorldJobTest(unittest.TestCase):
         found = "\n".join(self.problems())
         self.assertIn("coordinate_frame.origin.latitude: missing", found)
         self.assertIn("half_extent_m.east_west: must be greater than 0", found)
-        self.assertIn("glb.path: must be an absolute path", found)
+        self.assertIn("glb.path: no such file", found)
         self.assertIn("kind: must be one of ['city', 'plain']", found)
 
     def test_hashes_are_checked_when_given(self):
@@ -175,6 +179,46 @@ class CityWorldJobTest(unittest.TestCase):
         self.assertEqual(schema["schema"], "hakoniwa.city-world-job/v1")
         self.assertEqual(schema["frames"], {"mjcf": "X=North,Y=-East,Z=Up", "glb": "X=East,Y=Up,Z=-North"})
         self.assertEqual(schema["layout"]["receipt"], "build/world/city-world-receipt.json")
+
+
+class RelocatedRegistrationTest(unittest.TestCase):
+    def test_a_moved_registration_and_job_are_usable(self):
+        import drone_fleet_city
+        import multi_car
+        import people_sim
+        import urban_composition
+        import urban_studio
+        import world_height
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            delivery = root / "delivery"
+            receipt = make_job(delivery / "jobs", relative=True)
+            manifest = urban_assets.register_city(receipt, directory=delivery / "assets")
+            asset = urban_assets.load_manifest(manifest)
+            self.assertEqual(asset.data["receipt"], "../../jobs/test-city/build/world/city-world-receipt.json")
+            self.assertFalse(Path(asset.data["receipt"]).is_absolute())
+            self.assertNotIn("\\", asset.data["receipt"])
+
+            moved = delivery.rename(root / "moved")
+            asset = urban_assets.load_manifest(moved / manifest.relative_to(delivery))
+            receipt = moved / receipt.relative_to(delivery)
+            self.assertEqual(asset.resolve(asset.data["receipt"]), receipt)
+            self.assertTrue(urban_assets.city_receipt_available(asset))
+            self.assertEqual(urban_assets.listing_entry(asset)["receipt"], str(receipt))
+            self.assertEqual(city_world_job.check(receipt, workspace=root)[1], [])
+            mjcf, glb, data = multi_car.city_inputs(receipt)
+            self.assertEqual((mjcf, glb), (receipt.with_name("city-world.xml"), receipt.with_name("model.glb")))
+            self.assertEqual(multi_car.terrain_height_mjcf(data, 0.0, 0.0, receipt_path=receipt), 0.5)
+            with mock.patch.object(world_height, "ray_ground", side_effect=ImportError("mujoco")):
+                self.assertEqual(urban_composition.city_ground(receipt)(0.0, 0.0), 0.5)
+            self.assertEqual(people_sim.city_world(receipt)["mjcf"], mjcf)
+            fleet_world = drone_fleet_city._resolve_city_world(moved / "jobs/test-city")
+            self.assertEqual((fleet_world.mjcf_path, fleet_world.glb_path), (mjcf, glb))
+            with mock.patch.object(urban_assets, "catalog", return_value={asset.id: asset}), \
+                    mock.patch.object(urban_studio, "STUDIO_CITY_JOBS", moved / "jobs"):
+                self.assertEqual(urban_studio.world_glb(asset.id), glb)
+                self.assertTrue(urban_studio.studio_city_jobs()[0]["registered"])
 
 
 class PlainWorldJobTest(unittest.TestCase):

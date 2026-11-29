@@ -728,8 +728,11 @@ schema: hakoniwa.asset/v1
 id: hokkaido-01100-lat43.062-lon141.355
 kind: city
 version: <receipt build id>
-receipt: <path to city-world-receipt.json>
+receipt: <path to city-world-receipt.json relative to this manifest>
 ```
+
+Registration writes the receipt path relative to the manifest directory
+with forward slashes. Readers also accept existing absolute receipt paths.
 
 The receipt remains the source of MJCF, GLB, origin, extent, and coordinate
 systems. The City step of the browser produces a receipt through the existing
@@ -807,7 +810,9 @@ machine-readable contract, written from what the builders read:
 |---|---|
 | Layout | `<job>/build/world/city-world-receipt.json` and `<job>/viewer/city-world-colliders.glb` (the collider view, made by hakoniwa-envsim's `mjcf_colliders2glb.py`); the job folder's name is the default City Asset id |
 | Frames | the receipt's `coordinate_frame.coordinate_systems` are exactly `X=North,Y=-East,Z=Up` (MJCF) and `X=East,Y=Up,Z=-North` (GLB), both centred on `coordinate_frame.origin` |
-| Receipt | `schema_version` 1, origin (latitude, longitude, altitude offset), half extents, `mjcf.path`, `glb.path`, `components.terrain_xml`; paths absolute; `kind` `city` (default) or `plain`; hashes checked when given |
+| Receipt | Version 1, origin, half extents, `mjcf.path`, `glb.path`, `components.terrain_xml`, and optional hashes |
+| Kind | `city` (default) or `plain` |
+| Paths | Relative to the receipt that contains them, with `/` separators. Legacy absolute paths are accepted. |
 | Terrain | `terrain-receipt.json` beside `components.terrain_xml` names the hfield: little-endian `int32 nrow, int32 ncol`, then `nrow x ncol` float32 altitudes (MJCF z = altitude - altitude offset) |
 | World MJCF | only `size`, `asset`, `worldbody` at the top level (no `compiler`: an euler stays in degrees in every model it is composed into); the World brings its own ground as an hfield geom and no lights (each vehicle model keeps its own, named `sun`, `fill_light`, ...); no names the builders reserve for vehicles (`car_<n>_`, `vehicle_type_<n>_`, `mirror_drone_<n>_`) |
 | Serving | the job lies under the workspace root the viewers serve |

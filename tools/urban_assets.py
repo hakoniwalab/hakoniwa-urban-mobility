@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
+import os
 from pathlib import Path
 import re
 import sys
@@ -217,6 +218,11 @@ def register_city(receipt: Path, asset_id: str | None = None, directory: Path = 
         raise AssetError(f"City World receipt not found: {receipt}")
     asset_id = asset_id or city_id_from_receipt(receipt)
     path = directory / "cities" / f"{asset_id}{MANIFEST_SUFFIX}"
+    base = path.parent.resolve()
+    try:
+        reference = Path(os.path.relpath(receipt, base)).as_posix()
+    except ValueError:  # another Windows drive: keep the absolute path (the registration cannot move then)
+        reference = receipt.as_posix()
     path.parent.mkdir(parents=True, exist_ok=True)
     manifest = {
         "schema": ASSET_SCHEMA,
@@ -224,7 +230,7 @@ def register_city(receipt: Path, asset_id: str | None = None, directory: Path = 
         "kind": "city",
         **({"title": title} if title else {}),
         "version": receipt.stat().st_mtime_ns,
-        "receipt": receipt.as_posix(),
+        "receipt": reference,
     }
     path.write_text(yaml.safe_dump(manifest, sort_keys=False, allow_unicode=True), encoding="utf-8")
     return path
@@ -356,10 +362,10 @@ def precompile_height(receipt: Path) -> None:
     """
     import json
 
+    from city_world_job import resolve_receipt_path
+
     data = json.loads(receipt.read_text(encoding="utf-8"))
-    mjcf = Path(data["mjcf"]["path"])
-    if not mjcf.is_absolute():
-        mjcf = receipt.parent / mjcf
+    mjcf = resolve_receipt_path(receipt, data["mjcf"]["path"])
     try:
         import world_height
 
@@ -433,7 +439,7 @@ def listing_entry(asset: Asset) -> dict:
     entry = {"id": asset.id, "kind": asset.kind, "category": asset.category,
              "title": asset.data.get("title") or asset.id, "manifest": str(asset.path)}
     if asset.kind == "city":
-        entry["receipt"] = str(Path(str(asset.data["receipt"])).expanduser().resolve())
+        entry["receipt"] = str(asset.resolve(asset.data["receipt"]))
     return entry
 
 

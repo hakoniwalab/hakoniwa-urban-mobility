@@ -57,6 +57,12 @@ def job_root(target: Path, schema: dict) -> Path:
     return target
 
 
+def resolve_receipt_path(receipt: Path, value: str | Path) -> Path:
+    """Resolve a path relative to its receipt, or use a legacy absolute path."""
+    path = Path(value)
+    return path if path.is_absolute() else (receipt.parent / path).resolve()
+
+
 def _get(data, dotted: str):
     for key in dotted.split("."):
         if not isinstance(data, dict) or key not in data:
@@ -69,8 +75,8 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _fields(data: dict, rules: dict, required: bool, where: str, schema: dict, problems: list[Problem],
-            known: dict[str, Path] | None = None) -> dict:
+def _fields(data: dict, rules: dict, required: bool, where: str, receipt: Path, schema: dict,
+            problems: list[Problem], known: dict[str, Path] | None = None) -> dict:
     """Check fields of a JSON document against schema rules; returns the paths
     found (with `known`, the paths already found, for hashes to refer to)."""
     found_paths: dict[str, Path] = dict(known or {})
@@ -108,10 +114,7 @@ def _fields(data: dict, rules: dict, required: bool, where: str, schema: dict, p
         if "minimum_exclusive" in rule and isinstance(value, (int, float)) and value <= rule["minimum_exclusive"]:
             problems.append(Problem("error", label, f"must be greater than {rule['minimum_exclusive']}, got {value!r}"))
         if kind == "path":
-            path = Path(value)
-            if not path.is_absolute():
-                problems.append(Problem("error", label, f"must be an absolute path (tools resolve relative ones differently): {value}"))
-                continue
+            path = resolve_receipt_path(receipt, value)
             if rule.get("file") and not path.is_file():
                 problems.append(Problem("error", label, f"no such file: {value}"))
                 continue
@@ -189,8 +192,8 @@ def check(target: Path, schema: dict | None = None, workspace: Path | None = WOR
     except (OSError, ValueError) as exc:
         return job, problems + [Problem("error", "receipt", f"not JSON: {exc}")]
     rules = schema["receipt"]
-    paths = _fields(receipt, rules["required"], True, "receipt", schema, problems)
-    paths = _fields(receipt, rules["optional"], False, "receipt", schema, problems, paths)
+    paths = _fields(receipt, rules["required"], True, "receipt", receipt_path, schema, problems)
+    paths = _fields(receipt, rules["optional"], False, "receipt", receipt_path, schema, problems, paths)
 
     terrain_xml = paths.get("components.terrain_xml")
     if terrain_xml is not None:
@@ -203,8 +206,10 @@ def check(target: Path, schema: dict | None = None, workspace: Path | None = WOR
             except ValueError as exc:
                 problems.append(Problem("error", "terrain", f"{terrain_receipt} is not JSON: {exc}"))
             else:
-                terrain_paths = _fields(data, schema["terrain"]["required"], True, "terrain receipt", schema, problems)
-                _fields(data, schema["terrain"]["optional"], False, "terrain receipt", schema, problems, terrain_paths)
+                terrain_paths = _fields(data, schema["terrain"]["required"], True, "terrain receipt",
+                                        terrain_receipt, schema, problems)
+                _fields(data, schema["terrain"]["optional"], False, "terrain receipt", terrain_receipt,
+                        schema, problems, terrain_paths)
                 if "hfield.path" in terrain_paths:
                     _check_hfield(terrain_paths["hfield.path"], "terrain hfield", problems)
     if "mjcf.path" in paths:

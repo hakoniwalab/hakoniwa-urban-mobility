@@ -458,7 +458,9 @@ def generation_mismatch(receipt: Path, request: dict) -> list[str]:
     or cannot be read). The id comes from the centre only, so a City made with other options
     (for example the wrong merge option in the page) has the demo id but other colliders."""
     try:
-        buildings_xml = Path(read_json(receipt)["components"]["buildings_xml"])
+        from city_world_job import resolve_receipt_path
+
+        buildings_xml = resolve_receipt_path(receipt, read_json(receipt)["components"]["buildings_xml"])
         applied = read_json(buildings_xml.parent / "building-physics-application.json")
     except (OSError, KeyError, TypeError, ValueError):
         return []

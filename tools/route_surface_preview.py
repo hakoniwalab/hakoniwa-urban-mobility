@@ -15,6 +15,7 @@ from urllib.parse import urlencode
 from urllib.request import urlopen
 import webbrowser
 
+from city_world_job import resolve_receipt_path
 from map_viewer_query import projection_query
 import urban_manifest
 
@@ -366,11 +367,11 @@ def _worker(request_path: Path) -> int:
             "minimum_swept_clearance_m": swept.distance(road.boundary),
         })
 
-    terrain_receipt_path = Path(receipt["components"]["terrain_xml"]).with_name(
-        "terrain-receipt.json"
-    )
+    terrain_xml = resolve_receipt_path(receipt_path, receipt["components"]["terrain_xml"])
+    terrain_receipt_path = terrain_xml.with_name("terrain-receipt.json")
     terrain_receipt = json.loads(terrain_receipt_path.read_text(encoding="utf-8"))
-    nrow, ncol, terrain_samples = read_hfield(Path(terrain_receipt["hfield"]["path"]))
+    hfield = resolve_receipt_path(terrain_receipt_path, terrain_receipt["hfield"]["path"])
+    nrow, ncol, terrain_samples = read_hfield(hfield)
     terrain = TerrainSurface.from_samples(
         terrain_samples,
         nrow,
@@ -399,7 +400,7 @@ def _worker(request_path: Path) -> int:
     output.mkdir(parents=True, exist_ok=True)
     overlay_path = output / "route-preview.glb"
     scene.export(overlay_path)
-    city_glb = Path(receipt["glb"]["path"])
+    city_glb = resolve_receipt_path(receipt_path, receipt["glb"]["path"])
     collider_glb = receipt_path.parents[2] / "viewer/city-world-colliders.glb"
     scene_config = {
         "version": "1.0",
