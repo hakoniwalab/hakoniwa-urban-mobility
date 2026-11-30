@@ -1,0 +1,523 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hakoniwalab.github.io/hakoniwa-urban-mobility/schemas/vehicle-asset.schema.json",
+  "title": "Hakoniwa Urban Mobility Vehicle Asset v1",
+  "description": "A vehicle, Drone, or person Asset consumed by Urban Mobility. Asset-local paths are resolved relative to the manifest; ${repo:<name>} starts at a workspace repository.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "kind", "category", "version", "title", "source", "simulator", "spawn", "controls"],
+  "properties": {
+    "schema": {
+      "description": "Contract identifier for this Asset manifest.",
+      "const": "hakoniwa.asset/v1"
+    },
+    "id": {
+      "description": "Stable Asset identifier referenced by Compositions.",
+      "type": "string",
+      "minLength": 1
+    },
+    "kind": {
+      "description": "Asset family; this schema describes vehicle Assets only.",
+      "const": "vehicle"
+    },
+    "category": {
+      "description": "Vehicle role used to select the builder and UI: road Car, Drone, or simulated person.",
+      "enum": ["car", "drone", "person"]
+    },
+    "version": {
+      "description": "Producer-owned Asset version, normally a semantic version string.",
+      "type": "string",
+      "minLength": 1
+    },
+    "title": {
+      "description": "Human-readable Asset name shown in Urban Studio.",
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "description": "Repository, build profile, and optional generator or external runtime that owns the Asset.",
+      "$ref": "#/$defs/source"
+    },
+    "simulator": {
+      "description": "Urban simulator that runs instances of this Asset.",
+      "enum": ["ackermann-mujoco", "drone-core", "hakoniwa-people"]
+    },
+    "portable": {
+      "description": "Whether the Asset is available to the Windows portable package; false hides an Asset whose body or runtime is not packaged.",
+      "type": "boolean"
+    },
+    "route_clearance": {
+      "description": "For Cars, whether this Asset contributes its width to the default route-to-wall clearance calculation.",
+      "type": "boolean"
+    },
+    "model": {
+      "description": "Physics, display, body-contract, and dynamics inputs used to materialize the vehicle model.",
+      "$ref": "#/$defs/model"
+    },
+    "preview": {
+      "description": "Display-model source used by the Urban Studio 3D Asset preview.",
+      "$ref": "#/$defs/preview"
+    },
+    "dimensions": {
+      "description": "Outer footprint in metres, used especially for Car route-wall clearance.",
+      "$ref": "#/$defs/dimensions"
+    },
+    "spawn": {
+      "description": "Vehicle base placement relative to the selected World surface.",
+      "$ref": "#/$defs/spawn"
+    },
+    "seats": {
+      "description": "Named seat offsets in the vehicle FLU frame (x forward, y left, z up), in metres.",
+      "$ref": "#/$defs/seats"
+    },
+    "look": {
+      "description": "Appearance selection for a person Asset.",
+      "$ref": "#/$defs/look"
+    },
+    "viewer": {
+      "description": "Vehicle-specific Three.js viewer configuration.",
+      "$ref": "#/$defs/viewer"
+    },
+    "pdu": {
+      "description": "PDU metadata supplied by the Asset when it is not derived by the builder.",
+      "$ref": "#/$defs/pdu"
+    },
+    "controls": {
+      "description": "Control modes the Composition may select for this Asset.",
+      "$ref": "#/$defs/controls"
+    },
+    "interactions": {
+      "description": "Optional cross-simulator representations supported by the Asset.",
+      "$ref": "#/$defs/interactions"
+    },
+    "fleet": {
+      "description": "Limits and defaults when this Drone is instantiated through Composition fleets.",
+      "$ref": "#/$defs/fleet"
+    }
+  },
+  "$defs": {
+    "nonempty_string": {
+      "description": "Non-empty text, including a literal path or a supported placeholder template.",
+      "type": "string",
+      "minLength": 1
+    },
+    "scalar": {
+      "description": "A scalar argument or default value converted to text when a process is launched.",
+      "type": ["string", "number", "boolean"]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository"],
+      "properties": {
+        "repository": {
+          "description": "Workspace repository name that owns the Asset.",
+          "$ref": "#/$defs/nonempty_string"
+        },
+        "generator": {
+          "description": "A producer command, or an FPV generator contract naming its tool and Assembly Graph.",
+          "oneOf": [
+            {"$ref": "#/$defs/nonempty_string"},
+            {"$ref": "#/$defs/generator"}
+          ]
+        },
+        "profile": {
+          "description": "Builder profile that selects the vehicle runtime configuration.",
+          "$ref": "#/$defs/nonempty_string"
+        },
+        "external_runtime": {
+          "description": "Provider-neutral preparation and viewer contract for an externally supplied Drone runtime.",
+          "$ref": "#/$defs/external_runtime"
+        }
+      }
+    },
+    "generator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool", "assembly"],
+      "properties": {
+        "tool": {
+          "description": "Repository-relative generator tool path.",
+          "$ref": "#/$defs/nonempty_string"
+        },
+        "assembly": {
+          "description": "Repository-relative FPV Assembly Graph used by the generator.",
+          "$ref": "#/$defs/nonempty_string"
+        }
+      }
+    },
+    "external_runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "prepare", "viewer"],
+      "properties": {
+        "schema": {
+          "description": "Contract identifier for the external Drone runtime handoff.",
+          "const": "hakoniwa.external-drone-runtime/v1"
+        },
+        "prepare": {
+          "description": "Provider program that prepares a runtime against the selected City model.",
+          "$ref": "#/$defs/prepare"
+        },
+        "viewer": {
+          "description": "Drone type metadata Urban copies into the generated viewer configuration.",
+          "$ref": "#/$defs/external_viewer"
+        }
+      }
+    },
+    "prepare": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["program"],
+      "properties": {
+        "program": {
+          "description": "Provider preparation program path, relative to the manifest or using ${repo:<name>}.",
+          "$ref": "#/$defs/nonempty_string"
+        },
+        "args": {
+          "description": "Provider arguments placed before Urban's output, City, spawn, and result arguments.",
+          "type": "array",
+          "items": {"type": "string"}
+        }
+      }
+    },
+    "external_viewer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type_config", "type", "rotor_count"],
+      "properties": {
+        "type_config": {
+          "description": "Drone-type JSON path used by the Three.js viewer.",
+          "$ref": "#/$defs/nonempty_string"
+        },
+        "type": {
+          "description": "Drone type name selected inside type_config.",
+          "$ref": "#/$defs/nonempty_string"
+        },
+        "rotor_count": {
+          "description": "Number of rotors exposed by the viewer fault controls.",
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "physics": {
+          "description": "MJCF model or model template path used by the physics simulator.",
+          "$ref": "#/$defs/nonempty_string"
+        },
+        "visual": {
+          "description": "Three.js view-model or GLB manifest path, in the vehicle frame.",
+          "$ref": "#/$defs/nonempty_string"
+        },
+        "contract": {
+          "description": "Model-forge contract path from which the physics and visual artifacts were built.",
+          "$ref": "#/$defs/nonempty_string"
+        },
+        "dynamics": {
+          "description": "Drone dynamics configuration path consumed by Drone Core.",
+          "$ref": "#/$defs/nonempty_string"
+        }
+      }
+    },
+    "preview": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "path"],
+      "properties": {
+        "format": {
+          "description": "How the preview path is interpreted.",
+          "enum": ["drone-type", "view-model", "fpv-assembly"]
+        },
+        "path": {
+          "description": "Drone-type JSON, hako_viewer_model JSON, or FPV Assembly Graph path.",
+          "$ref": "#/$defs/nonempty_string"
+        },
+        "type": {
+          "description": "Drone type name; required for drone-type previews.",
+          "$ref": "#/$defs/nonempty_string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"format": {"const": "drone-type"}}, "required": ["format"]},
+          "then": {"required": ["type"]}
+        }
+      ]
+    },
+    "dimensions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width_m", "length_m"],
+      "properties": {
+        "width_m": {
+          "description": "Outer left-to-right width in metres.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "length_m": {
+          "description": "Outer front-to-back length in metres.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "spawn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ground_clearance_m"],
+      "properties": {
+        "ground_clearance_m": {
+          "description": "Vehicle base-frame height above the selected World surface at spawn, in metres along ENU up.",
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "vector3_m": {
+      "description": "Three coordinates [forward_m, left_m, up_m] in the vehicle FLU frame.",
+      "type": "array",
+      "items": {"type": "number"},
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "seats": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"minLength": 1},
+      "additionalProperties": {"$ref": "#/$defs/vector3_m"}
+    },
+    "look": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["variant", "scale"],
+      "properties": {
+        "variant": {
+          "description": "Person appearance variant passed to the people viewer.",
+          "$ref": "#/$defs/nonempty_string"
+        },
+        "scale": {
+          "description": "Uniform display scale of the person model.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "viewer": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "front_camera": {
+          "description": "Vehicle-mounted Three.js camera in the vehicle FLU frame.",
+          "$ref": "#/$defs/front_camera"
+        }
+      }
+    },
+    "front_camera": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "position": {
+          "description": "Camera [forward_m, left_m, up_m] position in the vehicle FLU frame.",
+          "$ref": "#/$defs/vector3_m"
+        },
+        "rpy": {
+          "description": "Camera roll, pitch, and yaw in radians in the vehicle FLU frame.",
+          "type": "array",
+          "items": {"type": "number"},
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "fov": {
+          "description": "Vertical camera field of view in degrees.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "near": {
+          "description": "Near clipping distance in metres.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "far": {
+          "description": "Far clipping distance in metres.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "borderColor": {
+          "description": "CSS colour of the camera inset border.",
+          "type": "string"
+        },
+        "borderWidthPx": {
+          "description": "Camera inset border width in pixels.",
+          "type": "number",
+          "minimum": 0
+        },
+        "window": {
+          "description": "Normalized viewer rectangle occupied by the camera inset.",
+          "$ref": "#/$defs/window"
+        }
+      }
+    },
+    "window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "width", "height"],
+      "properties": {
+        "x": {"description": "Normalized horizontal origin from the viewer's left edge.", "type": "number"},
+        "y": {"description": "Normalized vertical origin from the viewer's top edge.", "type": "number"},
+        "width": {"description": "Normalized window width.", "type": "number", "exclusiveMinimum": 0},
+        "height": {"description": "Normalized window height.", "type": "number", "exclusiveMinimum": 0}
+      }
+    },
+    "pdu": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["definition"],
+      "properties": {
+        "definition": {
+          "description": "PDU definition JSON path supplied to the vehicle runtime.",
+          "$ref": "#/$defs/nonempty_string"
+        }
+      }
+    },
+    "controls": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "rc": {"description": "Game-controller program started for a vehicle.", "$ref": "#/$defs/control"},
+        "api": {"description": "Programmatic control process started by Urban.", "$ref": "#/$defs/control"},
+        "schedule": {"description": "Hakoniwa-time scheduled control process, normally shared by Drones.", "$ref": "#/$defs/control"},
+        "external": {"description": "Control supplied by a program outside Urban's Launcher.", "$ref": "#/$defs/control"}
+      }
+    },
+    "control": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["external"],
+          "properties": {
+            "external": {
+              "description": "True when Urban starts no process for this control mode.",
+              "const": true
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["program"],
+          "properties": {
+            "program": {
+              "description": "Python or executable program path; templates may use runtime, parameter, vehicle, and repository placeholders.",
+              "$ref": "#/$defs/nonempty_string"
+            },
+            "runner": {
+              "description": "How the Launcher invokes program; Python uses the Foundation interpreter.",
+              "enum": ["python", "executable"]
+            },
+            "interpreter_args": {
+              "description": "Python interpreter arguments inserted before program.",
+              "type": "array",
+              "items": {"type": "string"}
+            },
+            "scope": {
+              "description": "Whether Urban starts one process per vehicle, argument set in a Composition, or simulator-wide shared control.",
+              "enum": ["vehicle", "composition", "shared"]
+            },
+            "cwd": {
+              "description": "Optional process working directory with the same placeholders as program.",
+              "$ref": "#/$defs/nonempty_string"
+            },
+            "args": {
+              "description": "Arguments shared by the control process; their detailed parameter values come from a Composition.",
+              "type": "array",
+              "items": {"$ref": "#/$defs/scalar"}
+            },
+            "vehicle_args": {
+              "description": "For a shared control, arguments appended once per vehicle and allowed to use vehicle placeholders.",
+              "type": "array",
+              "items": {"$ref": "#/$defs/scalar"}
+            },
+            "params": {
+              "description": "Parameter declarations whose values are supplied by Composition vehicles or fleets.",
+              "type": "object",
+              "additionalProperties": {"$ref": "#/$defs/param"}
+            },
+            "generated_by": {
+              "description": "Tool that replaces or materializes this generated control process.",
+              "$ref": "#/$defs/nonempty_string"
+            }
+          }
+        }
+      ]
+    },
+    "param": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "description": "Value conversion: path resolves from the Composition, number is rendered as a decimal, and string is passed as text.",
+          "enum": ["path", "number", "string"]
+        },
+        "required": {
+          "description": "Whether a Composition must provide the value when it does not replace the control program.",
+          "type": "boolean"
+        },
+        "default": {
+          "description": "Value used when the Composition omits this optional parameter.",
+          "$ref": "#/$defs/scalar"
+        },
+        "kinds": {
+          "description": "Accepted semantic kinds for a path parameter, checked by the consuming tool.",
+          "type": "array",
+          "items": {"type": "string", "minLength": 1},
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      }
+    },
+    "interactions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "drone-mirror": {
+          "description": "Mirror body that places this Drone into a Car MuJoCo plant for collisions.",
+          "$ref": "#/$defs/drone_mirror"
+        }
+      }
+    },
+    "drone_mirror": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pdu_types", "mjcf_model", "mjcf_body"],
+      "properties": {
+        "pdu_types": {"description": "PDU types JSON used to exchange the Drone pose.", "$ref": "#/$defs/nonempty_string"},
+        "mjcf_model": {"description": "MJCF model containing the body copied into the Car simulation.", "$ref": "#/$defs/nonempty_string"},
+        "mjcf_body": {"description": "Body name copied from mjcf_model.", "$ref": "#/$defs/nonempty_string"}
+      }
+    },
+    "fleet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max_count", "default_spacing_m"],
+      "properties": {
+        "max_count": {
+          "description": "Largest Drone count one fleet entry may request.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "default_spacing_m": {
+          "description": "Default centre-to-centre grid spacing in metres.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    }
+  }
+}

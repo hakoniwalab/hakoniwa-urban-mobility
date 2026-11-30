@@ -78,6 +78,27 @@ receipt:
       purpose: >-
         plain: no geographic origin (origin 0, 0); viewers open Three.js
         instead of the Map Viewer
+    producer:
+      type: object
+      purpose: >-
+        Provenance written by the World producer. The whole object is optional;
+        when present its fields name the producing tool and the generated
+        artifact whose fingerprint changes when that artifact changes.
+    producer.tool:
+      type: string
+      purpose: Name of the tool that produced the World.
+    producer.version:
+      type: string
+      purpose: Version of the producing tool.
+    producer.recipe:
+      type: string
+      purpose: Source Recipe path retained by the producer.
+    producer.name:
+      type: string
+      purpose: Human-readable name of the source Recipe or generated World.
+    producer.fingerprint:
+      type: string
+      purpose: Lower-case SHA-256 fingerprint of the generated artifact.
     mjcf.sha256: {type: sha256, of: mjcf.path}
     glb.sha256: {type: sha256, of: glb.path}
     glb.bytes: {type: integer}

@@ -142,6 +142,19 @@ class CityWorldJobTest(unittest.TestCase):
         (problem,) = self.problems()
         self.assertIn("mjcf.sha256: does not match mjcf.path", problem)
 
+    def test_an_environment_studio_producer_is_accepted(self):
+        self.edit_receipt(lambda data: data.update(producer={
+            "tool": "hakoniwa-environment-studio",
+            "version": "0.1.0",
+            "recipe": "../../../recipes/sample.yaml",
+            "name": "Sample World",
+            "fingerprint": "a" * 64,
+        }))
+        self.assertEqual(self.problems(), [])
+        producer_rules = city_world_job.load_schema()["receipt"]["optional"]
+        self.assertEqual(producer_rules["producer.fingerprint"]["purpose"],
+                         "Lower-case SHA-256 fingerprint of the generated artifact.")
+
     def test_the_terrain_hfield(self):
         hfield = self.job / "build/components/terrain/terrain.hf"
         hfield.write_bytes(struct.pack("<ii3f", 2, 2, 0.0, 0.0, 0.0))

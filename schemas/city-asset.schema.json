@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hakoniwalab.github.io/hakoniwa-urban-mobility/schemas/city-asset.schema.json",
+  "title": "Hakoniwa Urban Mobility World Asset v1",
+  "description": "A City Asset wrapping a City World receipt, or a plain World Asset wrapping a prepared World YAML.",
+  "oneOf": [
+    {"$ref": "#/$defs/city"},
+    {"$ref": "#/$defs/plain"}
+  ],
+  "$defs": {
+    "common": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "description": "Contract identifier for this Asset manifest.",
+          "const": "hakoniwa.asset/v1"
+        },
+        "id": {
+          "description": "Stable World Asset identifier referenced by Compositions.",
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "description": "Optional human-readable World name; Urban uses id when it is omitted.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "city": {
+      "description": "A registered City World job.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "id", "kind", "version", "receipt"],
+      "properties": {
+        "schema": {"$ref": "#/$defs/common/properties/schema"},
+        "id": {"$ref": "#/$defs/common/properties/id"},
+        "kind": {
+          "description": "World kind; City Assets point to City World receipts.",
+          "const": "city"
+        },
+        "title": {"$ref": "#/$defs/common/properties/title"},
+        "version": {
+          "description": "Integer receipt update timestamp written from receipt.stat().st_mtime_ns when the City is registered.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "receipt": {
+          "description": "Path to build/world/city-world-receipt.json, relative to this manifest or an accepted legacy absolute path.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "plain": {
+      "description": "A prepared plain World with no required geographic map origin.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "id", "kind", "version", "world"],
+      "properties": {
+        "schema": {"$ref": "#/$defs/common/properties/schema"},
+        "id": {"$ref": "#/$defs/common/properties/id"},
+        "kind": {
+          "description": "World kind; plain Assets point to an FPV-compatible World YAML.",
+          "const": "plain"
+        },
+        "title": {"$ref": "#/$defs/common/properties/title"},
+        "version": {
+          "description": "Producer version string, or the World YAML update timestamp written by register-world.",
+          "oneOf": [
+            {"type": "string", "minLength": 1},
+            {"type": "integer", "minimum": 0}
+          ]
+        },
+        "world": {
+          "description": "Prepared World YAML path, relative to this manifest or using ${repo:<name>}.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

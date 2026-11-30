@@ -30,6 +30,13 @@ The runtime architecture does not change:
 
 The central user loop is place, simulate, stop, and place again (section 5.5).
 
+The machine-readable normative contracts are the JSON Schema 2020-12 files
+[`vehicle-asset.schema.json`](../schemas/vehicle-asset.schema.json),
+[`city-asset.schema.json`](../schemas/city-asset.schema.json), and
+[`composition.schema.json`](../schemas/composition.schema.json). This document
+explains those fields and the runtime semantics; a producer should validate its
+output against the applicable schema before handing it to Urban Mobility.
+
 ## 2. Two layers
 
 | Layer | Answers | Owned by | Changes when |
@@ -144,12 +151,19 @@ title: <display name>
 source:
   repository: <repository name>
   generator: <command that materializes the model, optional>
-simulator: ackermann-mujoco | drone-core
+  profile: <builder profile, optional>
+  external_runtime:              # optional external Drone handoff (section 8.6)
+    schema: hakoniwa.external-drone-runtime/v1
+    prepare: { program, args }
+    viewer: { type_config, type, rotor_count }
+simulator: ackermann-mujoco | drone-core | hakoniwa-people
 portable: false                 # optional: not shown in the Windows portable package (its body is not packaged)
 route_clearance: false          # optional, Cars: does not set the default route wall clearance (the widest Car)
 model:
   physics: <MJCF path or generated-model reference>
   visual: <Three.js view model / GLB manifest>
+  contract: <model-forge contract, optional>
+  dynamics: <Drone Core dynamics configuration, optional>
 preview:                        # optional Urban Studio 3D preview
   format: drone-type | view-model | fpv-assembly
   path: <drone_types-*.json | hako_viewer_model JSON | FPV Assembly Graph>
@@ -159,6 +173,11 @@ dimensions:                     # optional; Cars (route wall checks)
   length_m: <outer length>
 spawn:
   ground_clearance_m: <base-frame height above the ground at spawn>
+seats:                          # optional named [forward, left, up] offsets in metres
+  driver: [<x>, <y>, <z>]
+look:                           # person only
+  variant: <appearance name>
+  scale: <positive display scale>
 viewer:
   front_camera: <optional vehicle-mounted Three.js camera>
 pdu:
@@ -166,6 +185,13 @@ pdu:
 controls:
   rc: <control program, section 4>
   api: <control program, section 4>
+  schedule: <shared scheduled control program, optional>
+  external: { external: true } # an outside program controls it; Urban starts nothing
+interactions:                  # optional cross-simulator representation
+  drone-mirror: { pdu_types, mjcf_model, mjcf_body }
+fleet:                         # optional, fleet-capable Drones only
+  max_count: <positive integer>
+  default_spacing_m: <positive metres>
 ```
 
 `spawn.ground_clearance_m` is the only height input; see section 5.4.
@@ -174,6 +200,12 @@ controls:
 0.2 m off building walls (`tools/route_check.py`): in Compose for the widest
 Car following that route, in the Route tab for the widest Car Asset (a
 route does not know its Cars). Without any, the check keeps 0.8 m.
+
+`category: person` selects the `hakoniwa-people` simulator. Its `look` chooses
+the display variant and scale. `seats` belongs to rideable Cars: every named
+offset is `[forward_m, left_m, up_m]` in the vehicle FLU frame. `model.contract`
+records the model-forge input and `model.dynamics` names Drone Core's dynamics
+configuration; generated and external-runtime Assets may omit `model`.
 
 `preview` names the display model the Studio's Assets tab turns in 3D
 (`tools/asset_preview.py`): a hakoniwa-threejs-drone drone type (frame,
@@ -404,6 +436,10 @@ and in the Viewer's planned path.
 
 ### 5.1 Fields
 
+[`composition.schema.json`](../schemas/composition.schema.json) is the
+machine-readable normative contract. It rejects fields that the v1 loader does
+not know, including unknown `simulation` keys.
+
 ```yaml
 schema: hakoniwa.composition/v1
 id: <composition id, becomes the Recipe id>
@@ -411,11 +447,20 @@ world: <World Asset id>                 # city or plain, section 6
 vehicles:
   - name: <instance name, unique>
     asset: <vehicle Asset id>
-    control: rc | api
+    control: rc | api | schedule | external
     params: { <param>: <value> }          # optional, section 4.1
     spawn: { east_m, north_m, yaw_deg }   # section 5.4; optional up_m selects a level
     tire_grip: <number>                   # optional, Cars only, default 1.0 (section 4.4)
     tire_friction_input: true | ackermann_step   # optional, Cars only: a program writes the tire_friction PDU, or sends it in the AckermannStep request (4.4)
+fleets:                                  # optional alternative to explicit Drone vehicles
+  - name: <fleet name, unique with vehicle names>
+    asset: <fleet-capable Drone Asset id>
+    control: api | schedule
+    params: { <param>: <value> }
+    count: <positive integer, at most Asset fleet.max_count>
+    spacing_m: <0.75 through 5.0 metres>
+    area: { east_m, north_m }             # ENU launch-grid centre
+    processes: auto | <positive integer>  # optional, not more than count
 interactions: []                          # optional, section 5.3
 viewer: { http_port, web_bridge_port, enabled }   # optional; enabled default true
 simulation: { realtime, lockstep, step_msec, plant_processes, lockstep_pipeline, plant_directive }  # optional; realtime default true, step_msec 10, plant_processes 1, other fields default false
@@ -727,12 +772,14 @@ wrap an existing artifact instead of redefining it.
 schema: hakoniwa.asset/v1
 id: hokkaido-01100-lat43.062-lon141.355
 kind: city
-version: <receipt build id>
+version: <integer receipt update time, receipt.stat().st_mtime_ns>
 receipt: <path to city-world-receipt.json relative to this manifest>
 ```
 
 Registration writes the receipt path relative to the manifest directory
 with forward slashes. Readers also accept existing absolute receipt paths.
+`version` is the receipt file's integer update timestamp at registration time,
+not a producer build id; registering an updated receipt writes a new value.
 
 The receipt remains the source of MJCF, GLB, origin, extent, and coordinate
 systems. The City step of the browser produces a receipt through the existing
@@ -810,7 +857,7 @@ machine-readable contract, written from what the builders read:
 |---|---|
 | Layout | `<job>/build/world/city-world-receipt.json` and `<job>/viewer/city-world-colliders.glb` (the collider view, made by hakoniwa-envsim's `mjcf_colliders2glb.py`); the job folder's name is the default City Asset id |
 | Frames | the receipt's `coordinate_frame.coordinate_systems` are exactly `X=North,Y=-East,Z=Up` (MJCF) and `X=East,Y=Up,Z=-North` (GLB), both centred on `coordinate_frame.origin` |
-| Receipt | Version 1, origin, half extents, `mjcf.path`, `glb.path`, `components.terrain_xml`, and optional hashes |
+| Receipt | Version 1, origin, half extents, `mjcf.path`, `glb.path`, `components.terrain_xml`, optional hashes, and optional producer provenance |
 | Kind | `city` (default) or `plain` |
 | Paths | Relative to the receipt that contains them, with `/` separators. Legacy absolute paths are accepted. |
 | Terrain | `terrain-receipt.json` beside `components.terrain_xml` names the hfield: little-endian `int32 nrow, int32 ncol`, then `nrow x ncol` float32 altitudes (MJCF z = altitude - altitude offset) |
@@ -822,6 +869,11 @@ against the contract (errors fail; warnings, such as a missing
 `buildings-glb-receipt.json` for the Drone city-max-clearance launch height,
 pass). Any producer (the City World Web UI, `tools/plain_world.py`, an
 authoring tool exporting its own World) runs it before registering.
+
+An authoring tool may add `producer` with `tool`, `version`, `recipe`, `name`,
+and `fingerprint`. The fingerprint is the generated artifact's lower-case
+SHA-256: it changes when the generated World changes, independently of the
+City Asset's registration-time `version`.
 
 ## 7. Mapping from the existing Recipes
 
@@ -1111,8 +1163,6 @@ integration, and consumes only the viewer type name and rotor count.
 
 - `${runtime.*}` names: fix the list per simulator once the builders are
   refactored.
-- JSON Schema files for `hakoniwa.asset/v1` and `hakoniwa.composition/v1`,
-  aligned with the Business Pack `schemas/` conventions.
 - The compiled-model cache fingerprint (issue #5 principle 3) for the
   simulation MJBs; the World height model already has one (section 5.4).
 - The Compose phase (issue #5) owns the simulation model build: the single
