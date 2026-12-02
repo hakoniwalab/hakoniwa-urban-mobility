@@ -10,7 +10,7 @@ City は、Urban Studio から起動する **Environment Studio** で作りま�
 
 ## 0. 準備
 
-1. [箱庭ビジネスパックの導入ガイド](https://github.com/hakoniwalab/hakoniwa-business-pack/blob/main/docs/getting-started-ja.md) の「4. 環境構築」に従って、Python 3.12、Ruby、CMake などを入れます。
+1. [箱庭ビジネスパックの導入ガイド](https://github.com/hakoniwalab/hakoniwa-business-pack/blob/main/docs/getting-started-ja.md) の「4. 環境構築」に従って、Python 3.12 以上（推奨 3.14）、Ruby、CMake などを入れます。
 2. 同じ親ディレクトリに、Business Pack と Urban Mobility を並べて clone します。ほかに必要なリポジトリ（Environment Studio、Drone Core など）は、あとで `configure` が隣に clone します。
 
    ```bash
@@ -23,7 +23,7 @@ City は、Urban Studio から起動する **Environment Studio** で作りま�
 3. Business Pack の Workspace に入ります。プロンプトの先頭に `(hako)` が付きます。**以降のコマンドは、すべてこの `(hako)` シェルの `hakoniwa-business-pack` で実行します。**
 
    ```bash
-   python3.12 tools/workspace.py enter
+   python3 tools/workspace.py enter
    ```
 
 ## 1. Urban Studio を開く
@@ -127,7 +127,7 @@ Workspace を抜ける前に、動いているものを止めます（`exit` し
 | `port 28090 is in use` などと出る | すでに動いています。`urban_studio.py open` で開くか、`urban_studio.py stop` で止めてから起動し直します。 |
 | City タブに「書き出し先が urban の受け取りフォルダではありません」と出る | Environment Studio を手で（書き出し先なしで）起動しています。City タブの **Environment Studio を停止** を押し、**Environment Studio で作る** で起動し直してください。 |
 | City の登録が「登録できませんでした」になる | 行の「出力」を開くと理由が出ます。City World の形式の検査（`schemas/city-world-job.yaml`）で止まっています。 |
-| `Hakoniwa Workspace is not active` と出る | `(hako)` シェルの外で実行しています。`python3.12 tools/workspace.py enter` で入ってから実行します。 |
+| `Hakoniwa Workspace is not active` と出る | `(hako)` シェルの外で実行しています。`python3 tools/workspace.py enter` で入ってから実行します。 |
 
 ## 使うポート
 
