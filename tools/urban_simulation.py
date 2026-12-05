@@ -591,19 +591,22 @@ def apply_managed_runtime(target: ManagedTarget, composition_path: Path) -> None
     write_viewer_planned_paths(
         sorted((target.work / "config/threejs").glob("viewer-config*.json")), composition_path, city_marker,
     )
-    run_extensions(target.work, composition_path)
+    run_extensions(target.work, composition_path, target.managed_recipe)
 
 
-EXTENSION_PLACEHOLDER = re.compile(r"\$\{(?:runtime\.(work)|composition\.(dir)|repo:([A-Za-z0-9_.-]+))\}")
+EXTENSION_PLACEHOLDER = re.compile(
+    r"\$\{(?:runtime\.(work)|composition\.(dir)|recipe\.(path)|repo:([A-Za-z0-9_.-]+))\}")
 
 
-def run_extensions(work: Path, composition_path: Path) -> None:
+def run_extensions(work: Path, composition_path: Path, recipe: Path | None = None) -> None:
     """Run the Composition's extensions (asset-contract section 5.8), in order.
 
     Each runs after Urban has written the run's files (at configure and at
     start), with the Foundation Python, and may add to them: assets in the
     Launcher, PDUs in the web bridge, objects in the Viewer. It must be
-    idempotent. A failure stops the command.
+    idempotent. A failure stops the command. ${recipe.path} is the managed
+    Recipe the run was configured with, so an extension can read its own
+    section of that Recipe.
     """
     import multi_car
 
@@ -617,9 +620,13 @@ def run_extensions(work: Path, composition_path: Path) -> None:
                 return str(Path(work).resolve())
             if match.group(2):
                 return str(composition.path.parent)
-            repo = WORKSPACE / match.group(3)
+            if match.group(3):
+                if recipe is None:
+                    raise SimulationError("Composition extension: ${recipe.path} needs a managed Recipe")
+                return str(Path(recipe).resolve())
+            repo = WORKSPACE / match.group(4)
             if not repo.is_dir():
-                raise SimulationError(f"Composition extension: no workspace repository {match.group(3)}")
+                raise SimulationError(f"Composition extension: no workspace repository {match.group(4)}")
             return str(repo)
         return EXTENSION_PLACEHOLDER.sub(value, text)
 

@@ -757,8 +757,11 @@ configs): at `configure` and again at `start` (managed Car and integrated
 routes). The program may add to those files (an asset in the Launcher, PDUs
 in the web bridge, objects in the Viewer) and must be idempotent. Its
 non-zero exit stops the command. Placeholders: `${runtime.work}` (the Recipe
-workspace), `${composition.dir}` (the Composition file's folder) and
-`${repo:<name>}` (a workspace repository). A relative `program` resolves
+workspace), `${composition.dir}` (the Composition file's folder),
+`${recipe.path}` (the managed Recipe file the run was configured with) and
+`${repo:<name>}` (a workspace repository). With `${recipe.path}` an extension
+reads its own section of that Recipe (for example `scenario_pro:`), the way
+Urban reads `urban_mobility:`; Urban does not read that section. A relative `program` resolves
 against the Composition file; the program runs in that folder.
 
 ## 6. World Asset
