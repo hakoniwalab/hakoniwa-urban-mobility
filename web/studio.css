@@ -131,6 +131,8 @@ code { font-family: ui-monospace, Consolas, monospace; }
 .city-state.ok { color: var(--ok); }
 .city-state.error { color: var(--danger); }
 .city-state details { margin-top: 4px; }
+#import-form[hidden], .problems[hidden] { display: none; }
+.problems { color: var(--danger); margin: 6px 0; padding-left: 20px; font-size: 13px; }
 .city-state pre { white-space: pre-wrap; font-size: 12px; margin: 4px 0 0; }
 
 /* Route tab */

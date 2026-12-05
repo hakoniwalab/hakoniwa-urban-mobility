@@ -34,23 +34,31 @@
     <section id="tab-city" class="tab" hidden>
       <div class="panel">
         <div class="row between">
-          <h2>City</h2>
+          <h2>World</h2>
           <div class="row">
             <button id="city-new">Environment Studio で作る</button>
             <button id="city-stop" class="secondary" hidden>Environment Studio を停止</button>
+            <button id="import-zip" class="secondary">zip から取り込む</button>
+            <button id="import-folder" class="secondary">フォルダから取り込む</button>
+            <input id="import-zip-input" type="file" accept=".zip,application/zip" hidden>
+            <input id="import-folder-input" type="file" webkitdirectory multiple hidden>
           </div>
         </div>
-        <p class="hint">「Environment Studio で作る」で Environment Studio を起動し（初回は必要なものを configure するので数分かかります）、地図ページを開きます。PLATEAU の範囲を選んで City World を作ると、書き出された City を自動で検査・登録し、Compose の World に並べます。Environment Studio の「書き出しを消す」で消した City は、登録も外れます。</p>
+        <p class="hint">World を手に入れる方法は2つです。「Environment Studio で作る」は Environment Studio を起動して地図ページを開きます（初回は必要なものを configure するので数分かかります）。PLATEAU の範囲を選んで書き出した World は自動で検査・登録され、Environment Studio の「書き出しを消す」で消すと登録も外れます。「zip から取り込む」「フォルダから取り込む」は、箱庭シナリオPRO などほかのツールで作った World（City World ジョブのフォルダ、またはその zip）を Urban にコピーし、World の決まりに合っているか検査してから登録します。合わないときは理由を表示し、何も登録しません。どちらの World も下の一覧に並び、Compose の World で選べます。</p>
         <div id="city-web-status" class="status" role="status"></div>
         <pre id="city-web-log" class="log log-small" hidden></pre>
+        <div id="import-form" class="row" hidden>
+          <label>ID <input id="import-id" size="28"></label>
+          <label>名前 <input id="import-title" size="28"></label>
+          <button id="import-finish">検査して登録</button>
+          <button id="import-cancel" class="secondary">やめる</button>
+        </div>
+        <div id="import-status" class="status" role="status"></div>
+        <ul id="import-problems" class="problems" hidden></ul>
       </div>
       <div class="panel">
-        <h2>Environment Studio から届いた City</h2>
-        <table class="grid" id="city-job-table"><thead><tr><th>ID</th><th>名前</th><th>状態</th></tr></thead><tbody></tbody></table>
-      </div>
-      <div class="panel">
-        <h2>登録済みの City</h2>
-        <table class="grid" id="city-table"><thead><tr><th>ID</th><th>名前</th><th>状態</th></tr></thead><tbody></tbody></table>
+        <h2>World 一覧</h2>
+        <table class="grid" id="world-table"><thead><tr><th>ID</th><th>名前</th><th>入手元</th><th>状態</th><th></th></tr></thead><tbody></tbody></table>
       </div>
       <div class="panel">
         <div class="row between">

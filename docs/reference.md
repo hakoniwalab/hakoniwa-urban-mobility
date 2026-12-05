@@ -58,6 +58,15 @@ spin and tilt (`tools/urban_fault_injection.py`).
   registers each job that appears (`urban_assets.py register-city`, with the
   one-time height model compile) and unregisters it when the job is removed.
   From a terminal: `python tools/urban_city_authoring.py start|status|open|stop`.
+  A World made by another tool (for example Scenario PRO) is added with
+  "zip から取り込む" or "フォルダから取り込む": pick the City World job folder
+  or a zip of it. Urban copies it whole to `work/urban/imported-cities/<id>`
+  (the manifest's `assets.imported_city_jobs`), checks it
+  (`tools/city_world_job.py check`; every file it uses must be inside the
+  folder), and registers the copy. A World that fails the check is not
+  copied or registered, and the page lists why. "削除" unregisters it and
+  removes Urban's copy. The page's "World 一覧" lists every registered City
+  with where it came from (Environment Studio, an import, or the command line).
   The City page's "キャッシュ" panel shows the cache sizes, and
   "Urban キャッシュを整理" runs `python tools/urban_assets.py prune-cache --apply`
   (see Cache cleanup).

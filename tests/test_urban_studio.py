@@ -713,6 +713,158 @@ class CityPageTest(CityTestBase):
         self.assertEqual(status, 404)
 
 
+class WorldImportPageTest(CityTestBase):
+    """The City page's World import: upload (zip or files), finish, delete."""
+
+    def setUp(self):
+        super().setUp()
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from test_city_world_job import make_job
+
+        self.imports = self.work / "imported-cities"
+        patch = mock.patch.object(urban_studio, "IMPORTED_CITY_JOBS", self.imports)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.job = make_job(self.work / "source", "curve_r100", relative=True).parents[2]
+        (self.job / "job.json").write_text(json.dumps({"title": "カーブ"}), encoding="utf-8")
+
+    def raw(self, method, path, data, content_type):
+        request = Request(f"http://127.0.0.1:{self.port}{path}", data=data, method=method,
+                          headers={"Content-Type": content_type})
+        try:
+            with urlopen(request, timeout=30) as response:
+                return response.status, json.loads(response.read())
+        except HTTPError as error:
+            return error.code, json.loads(error.read())
+
+    def zipped(self):
+        import io
+        import zipfile
+
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as bundle:
+            for path in sorted(self.job.rglob("*")):
+                if path.is_file():
+                    bundle.write(path, f"curve_r100/{path.relative_to(self.job).as_posix()}")
+        return buffer.getvalue()
+
+    def begin(self):
+        status, body = self.call("POST", "/api/cities/imports", {})
+        self.assertEqual(status, 201)
+        return body["token"]
+
+    def wait_import(self, name):
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            _, state = self.call("GET", "/api/cities")
+            item = next(item for item in state["imports"] if item["id"] == name)
+            if item["registration"] and item["registration"]["state"] != "running":
+                return item["registration"]
+            time.sleep(0.05)
+        self.fail("registration did not finish")
+
+    def test_a_zip_is_checked_copied_and_registered_from_urbans_copy(self):
+        token = self.begin()
+        status, found = self.raw("POST", f"/api/cities/imports/{token}/zip?name=curve_r100.zip",
+                                 self.zipped(), "application/zip")
+        self.assertEqual((status, found["id"], found["title"]), (200, "curve_r100", "カーブ"))
+        status, result = self.call("POST", f"/api/cities/imports/{token}/finish", {"id": "curve", "title": "曲線"})
+        self.assertEqual(status, 202, result)
+        receipt = (self.imports / "curve/build/world/city-world-receipt.json").resolve()
+        registration = self.wait_import("curve")
+        self.assertEqual(registration["state"], "succeeded")
+        self.assertIn(f"ran register-city --receipt {receipt} --id curve --title 曲線", registration["lines"])
+        _, state = self.call("GET", "/api/cities")
+        self.assertEqual(state["import_dir"], str(self.imports))
+
+    def test_a_folder_sent_file_by_file_is_imported(self):
+        from urllib.parse import quote
+
+        token = self.begin()
+        for path in sorted(self.job.rglob("*")):
+            if path.is_file():
+                name = quote(f"curve_r100/{path.relative_to(self.job).as_posix()}")
+                status, _ = self.raw("PUT", f"/api/cities/imports/{token}/files?path={name}",
+                                     path.read_bytes(), "application/octet-stream")
+                self.assertEqual(status, 200)
+        _, found = self.call("GET", f"/api/cities/imports/{token}")
+        self.assertEqual(found["id"], "curve_r100")
+        status, _ = self.call("POST", f"/api/cities/imports/{token}/finish", {"id": "curve_r100", "title": ""})
+        self.assertEqual(status, 202)
+        self.assertEqual(self.wait_import("curve_r100")["state"], "succeeded")
+
+    def test_a_failed_check_shows_its_problems_and_registers_nothing(self):
+        receipt = self.job / "build/world/city-world-receipt.json"
+        data = json.loads(receipt.read_text(encoding="utf-8"))
+        data["glb"]["path"] = str(self.job / "build/world/model.glb")
+        receipt.write_text(json.dumps(data), encoding="utf-8")
+        token = self.begin()
+        self.raw("POST", f"/api/cities/imports/{token}/zip", self.zipped(), "application/zip")
+        status, body = self.call("POST", f"/api/cities/imports/{token}/finish", {"id": "curve", "title": "x"})
+        self.assertEqual(status, 400)
+        self.assertFalse(body["keep"])
+        self.assertIn("receipt: glb.path", [problem["where"] for problem in body["problems"]])
+        _, state = self.call("GET", "/api/cities")
+        self.assertEqual(state["imports"], [])
+        self.assertFalse(any(job.composition.startswith("city-import:")
+                             for job in self.server.RequestHandlerClass.runner.jobs.values()))
+
+    def test_a_taken_id_is_refused_and_the_upload_kept(self):
+        self.register("curve_r100", self.work / "elsewhere.json")
+        token = self.begin()
+        self.raw("POST", f"/api/cities/imports/{token}/zip", self.zipped(), "application/zip")
+        status, body = self.call("POST", f"/api/cities/imports/{token}/finish", {"id": "curve_r100", "title": "x"})
+        self.assertEqual((status, body["keep"]), (409, True))
+        status, _ = self.call("POST", f"/api/cities/imports/{token}/finish", {"id": "curve_r100_b", "title": "x"})
+        self.assertEqual(status, 202)
+
+    def test_uploads_need_their_content_type(self):
+        token = self.begin()
+        # text/plain is what a page on another site may send without asking first.
+        status, _ = self.raw("POST", f"/api/cities/imports/{token}/zip", self.zipped(), "text/plain")
+        self.assertEqual(status, 415)
+        status, _ = self.raw("PUT", f"/api/cities/imports/{token}/files?path=a", b"x", "text/plain")
+        self.assertEqual(status, 415)
+        status, _ = self.raw("POST", "/api/cities/imports", b"{}", "text/plain")
+        self.assertEqual(status, 415)
+
+    def test_delete_removes_the_registration_and_urbans_copy(self):
+        import urban_assets
+
+        token = self.begin()
+        self.raw("POST", f"/api/cities/imports/{token}/zip", self.zipped(), "application/zip")
+        self.call("POST", f"/api/cities/imports/{token}/finish", {"id": "curve", "title": "x"})
+        self.wait_import("curve")
+        manifest = urban_assets.register_city(self.imports / "curve/build/world/city-world-receipt.json",
+                                              "curve", self.user_assets)
+        status, _ = self.call("DELETE", "/api/cities/imported/curve")
+        self.assertEqual(status, 200)
+        self.assertFalse(manifest.exists())
+        self.assertFalse((self.imports / "curve").exists())
+        self.assertTrue(self.job.is_dir())
+        self.assertEqual(self.call("DELETE", "/api/cities/imported/curve")[0], 400)
+
+    def test_an_imported_folder_removed_by_hand_is_unregistered(self):
+        import shutil
+        import urban_assets
+
+        token = self.begin()
+        self.raw("POST", f"/api/cities/imports/{token}/zip", self.zipped(), "application/zip")
+        self.call("POST", f"/api/cities/imports/{token}/finish", {"id": "curve", "title": "x"})
+        self.wait_import("curve")
+        manifest = urban_assets.register_city(self.imports / "curve/build/world/city-world-receipt.json",
+                                              "curve", self.user_assets)
+        shutil.rmtree(self.imports / "curve")
+        _, state = self.call("GET", "/api/cities")
+        self.assertEqual(state["unregistered"], ["curve"])
+        self.assertFalse(manifest.exists())
+
+    def test_cancel_removes_the_upload(self):
+        token = self.begin()
+        self.assertEqual(self.call("DELETE", f"/api/cities/imports/{token}")[0], 200)
+        self.assertEqual(self.call("GET", f"/api/cities/imports/{token}")[0], 400)
+
+
 class CachePageTest(CityTestBase):
     """GET /api/cache and POST /api/cache/prune, on a fake cache and a fake urban_assets.py."""
 
