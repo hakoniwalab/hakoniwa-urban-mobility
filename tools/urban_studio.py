@@ -1365,7 +1365,7 @@ def imported_cities(runner: "JobRunner") -> list[dict]:
             except (OSError, ValueError, AttributeError):
                 title = None
         registration = runner.latest(f"city-import:{job.name}")
-        entries.append({"id": job.name, "title": title or job.name, "registered": ours,
+        entries.append({"id": job.name, "title": title or job.name, "registered": ours, "receipt": str(receipt),
                         "registration": registration.snapshot() if registration else None})
     return entries
 

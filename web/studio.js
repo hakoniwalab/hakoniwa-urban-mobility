@@ -202,15 +202,6 @@ function renderAssets() {
     `制御: ${Object.keys(vehicle.controls).join(" / ")} ・ 地上高 ${vehicle.ground_clearance_m} m`,
   ])));
   mountAssetPreviews(previews);
-  const cityBody = $("#city-table tbody");
-  const cities = state.assets.filter((asset) => asset.kind === "city");
-  cityBody.replaceChildren(...(cities.length ? cities.map((city) => el("tr", {},
-    el("td", {}, el("code", {}, city.id)), el("td", {}, city.title || city.id),
-    city.available === false
-      ? el("td", { class: "city-state error" }, MISSING_RECEIPT)
-      : el("td", { class: "city-state ok" }, "利用可能"))) :
-    [el("tr", {}, el("td", { colspan: 3, class: "hint" }, "登録済みの City はありません"))]));
-
   const worldSelect = $("#world-select");
   const groups = [["City", "city"], ["プレーン", "plain"]].map(([label, kind]) => el("optgroup", { label },
     ...usableWorlds().filter((world) => world.kind === kind).map((world) => el("option", { value: world.id }, `${world.title} (${world.id})`))));
@@ -238,14 +229,7 @@ function registrationText(job) {
 function renderCities() {
   const cities = state.cities;
   if (!cities) return;
-  $("#city-job-table tbody").replaceChildren(...(cities.jobs.length ? cities.jobs.map((job) => {
-    const [text, kind] = registrationText(job);
-    const cell = el("td", { class: `city-state ${kind}` }, text);
-    if (kind === "error") {
-      cell.append(el("details", {}, el("summary", {}, "出力"), el("pre", {}, job.registration.lines.slice(-20).join("\n"))));
-    }
-    return el("tr", {}, el("td", {}, el("code", {}, job.id)), el("td", {}, job.title), cell);
-  }) : [el("tr", {}, el("td", { colspan: 3, class: "hint" }, "Environment Studio から届いた City はまだありません"))]));
+  renderWorldTable(cities);
 
   const studio = cities.environment_studio;
   const busy = studio.job?.state === "running";
@@ -273,21 +257,49 @@ function importRegistrationText(item) {
   return ["未登録", ""];
 }
 
-function renderImports() {
-  const imports = state.cities?.imports || [];
-  $("#import-table tbody").replaceChildren(...(imports.length ? imports.map((item) => {
+// One list of the Worlds, whichever way they came: written by Environment
+// Studio, imported from a file, or registered from the command line.
+function worldStateCell(text, kind, registration) {
+  const cell = el("td", { class: `city-state ${kind}` }, text);
+  if (kind === "error" && registration) {
+    cell.append(el("details", {}, el("summary", {}, "出力"), el("pre", {}, registration.lines.slice(-20).join("\n"))));
+  }
+  return cell;
+}
+
+function renderWorldTable(cities) {
+  const registered = cities.cities || [];
+  const covered = new Set();
+  const rows = [];
+  const missing = (city) => city && city.available === false;
+  for (const job of cities.jobs) {
+    const city = registered.find((item) => item.receipt === job.receipt);
+    if (city) covered.add(city.id);
+    const [text, kind] = missing(city) ? [MISSING_RECEIPT, "error"] : registrationText(job);
+    rows.push(el("tr", {}, el("td", {}, el("code", {}, city?.id || job.id)), el("td", {}, city?.title || job.title),
+      el("td", {}, "Environment Studio"), worldStateCell(text, kind, job.registration),
+      el("td", { class: "hint" }, "Environment Studio 側で消す")));
+  }
+  for (const item of cities.imports || []) {
+    const city = registered.find((entry) => entry.id === item.id && entry.receipt === item.receipt);
+    if (city) covered.add(city.id);
     const [text, kind] = importRegistrationText(item);
-    const cell = el("td", { class: `city-state ${kind}` }, text);
-    if (kind === "error") {
-      cell.append(el("details", {}, el("summary", {}, "出力"), el("pre", {}, item.registration.lines.slice(-20).join("\n"))));
-    }
-    return el("tr", {}, el("td", {}, el("code", {}, item.id)), el("td", {}, item.title), cell,
+    rows.push(el("tr", {}, el("td", {}, el("code", {}, item.id)), el("td", {}, item.title),
+      el("td", {}, "取り込み"), worldStateCell(text, kind, item.registration),
       el("td", {}, el("button", {
         class: "secondary",
         disabled: item.registration?.state === "running",
         onclick: () => deleteImport(item),
-      }, "削除")));
-  }) : [el("tr", {}, el("td", { colspan: 4, class: "hint" }, "取り込んだ World はまだありません"))]));
+      }, "削除"))));
+  }
+  for (const city of registered.filter((item) => !covered.has(item.id))) {
+    rows.push(el("tr", {}, el("td", {}, el("code", {}, city.id)), el("td", {}, city.title),
+      el("td", {}, "コマンドで登録"),
+      city.available ? worldStateCell("登録済み", "ok") : worldStateCell(MISSING_RECEIPT, "error"),
+      el("td", { class: "hint" }, "urban_assets.py unregister-city")));
+  }
+  $("#world-table tbody").replaceChildren(...(rows.length ? rows
+    : [el("tr", {}, el("td", { colspan: 5, class: "hint" }, "World はまだありません。上のボタンで作るか取り込んでください"))]));
 }
 
 function showImportProblems(problems) {
@@ -415,7 +427,6 @@ async function pollCities() {
       renderAssets();
     }
     renderCities();
-    renderImports();
   } catch (error) {
     setStatus($("#city-web-status"), error.message, "error");
   }

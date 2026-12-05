@@ -80,7 +80,7 @@ OpenStreetMap で作業していて「この場所は PLATEAU にもあるかな
 
 ### 登録される
 
-書き出された City は、Urban Studio の City タブの **Environment Studio から届いた City** に現れ、自動で検査・登録されます（高さ計算用のモデルを一度だけ準備するので、大きな街は数分）。**登録済み** になれば使えます。
+書き出された City は、Urban Studio の City タブの **World 一覧** に入手元「Environment Studio」として現れ、自動で検査・登録されます（高さ計算用のモデルを一度だけ準備するので、大きな街は数分）。**登録済み** になれば使えます。
 
 City を編集したいときは（PLATEAU・OpenStreetMap どちらも）、「できたもの」で **部品として取り込む** を押します。Environment Studio の画面に移るので、建物や道路を動かして保存し、**書き出す** を押します。書き出したものも同じように自動で登録されます。
 
