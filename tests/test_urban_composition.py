@@ -1947,6 +1947,20 @@ class CompositionExtensionTest(Fixture):
             urban_simulation.run_extensions(self.work, self.composition(
                 extensions=[{"program": "${repo:no-such-repo}/x.py"}]))
 
+    def test_recipe_path_is_the_managed_recipe(self):
+        (self.work / "join.py").write_text("", encoding="utf-8")
+        recipe = self.work / "run.yaml"
+        path = self.composition(extensions=[{"program": "./join.py", "args": ["--recipe", "${recipe.path}"]}])
+        calls = []
+        with self.catalog(), \
+                mock.patch.object(multi_car, "foundation_python", return_value=Path("/fp/python")), \
+                mock.patch.object(urban_simulation.subprocess, "run",
+                                  side_effect=lambda command, **kw: calls.append(command) or mock.Mock(returncode=0)):
+            urban_simulation.run_extensions(self.work, path, recipe)
+        self.assertEqual(calls[0][2:], ["--recipe", str(recipe.resolve())])
+        with self.catalog(), self.assertRaisesRegex(urban_simulation.SimulationError, "needs a managed Recipe"):
+            urban_simulation.run_extensions(self.work, path)
+
 
 class LauncherWaitTest(unittest.TestCase):
     def test_car_route_drops_fixed_start_waits(self):

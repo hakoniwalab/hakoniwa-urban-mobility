@@ -294,11 +294,11 @@
       "required": ["program"],
       "properties": {
         "program": {
-          "description": "Foundation-Python program path. Supported placeholders are ${runtime.work}, ${composition.dir}, and ${repo:<name>}.",
+          "description": "Foundation-Python program path. Supported placeholders are ${runtime.work}, ${composition.dir}, ${recipe.path}, and ${repo:<name>}.",
           "$ref": "#/$defs/nonempty_string"
         },
         "args": {
-          "description": "Program arguments. Literal text and ${runtime.work}, ${composition.dir}, or ${repo:<name>} placeholders are supported.",
+          "description": "Program arguments. Literal text and ${runtime.work}, ${composition.dir}, ${recipe.path}, or ${repo:<name>} placeholders are supported.",
           "type": "array",
           "items": {"$ref": "#/$defs/scalar"}
         }
