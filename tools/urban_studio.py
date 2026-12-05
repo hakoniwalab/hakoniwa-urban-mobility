@@ -53,6 +53,15 @@ API (all JSON):
                                          City World jobs it wrote to Urban's folder (a ready,
                                          unregistered one starts its registration), the
                                          registered Cities
+  POST /api/cities/imports               start a World import (tools/city_world_import.py): its token
+  POST /api/cities/imports/<token>/zip?name=   the job folder as a zip (application/zip)
+  PUT  /api/cities/imports/<token>/files?path= one file of the job folder (application/octet-stream)
+  GET  /api/cities/imports/<token>       what the upload holds (suggested id and title)
+  POST /api/cities/imports/<token>/finish  {id, title}: check, copy to Urban's import folder,
+                                         and register; a failed check shows its problems and
+                                         registers nothing
+  DELETE /api/cities/imports/<token>     cancel an upload
+  DELETE /api/cities/imported/<id>       unregister an imported World and remove Urban's copy
   POST /api/cities/environment-studio/start|stop
                                          start (configure first) or stop Environment Studio
                                          with Urban's export folder (urban_city_authoring.py)
@@ -81,6 +90,7 @@ import time
 from urllib.parse import parse_qs, urlparse
 import webbrowser
 
+import city_world_import
 import urban_manifest
 
 
@@ -116,6 +126,8 @@ EXAMPLE_COMPOSITIONS = urban_manifest.path("compositions.repository")
 # Studio registers the City World jobs that appear there.
 CITY_AUTHORING = ROOT / "tools/urban_city_authoring.py"
 STUDIO_CITY_JOBS = urban_manifest.path("assets.studio_city_jobs")
+# Worlds made elsewhere (Scenario PRO, ...) that the City page imported: Urban's own copies.
+IMPORTED_CITY_JOBS = urban_manifest.path("assets.imported_city_jobs")
 ENVIRONMENT_STUDIO_PORT = urban_manifest.port("environment-studio")
 
 
@@ -1284,6 +1296,8 @@ def city_state(runner: "JobRunner") -> dict:
     import urban_assets
 
     unregistered = urban_assets.prune_missing_cities(STUDIO_CITY_JOBS)
+    # An imported World whose folder was removed by hand goes too.
+    unregistered += urban_assets.prune_missing_cities(IMPORTED_CITY_JOBS)
     jobs = studio_city_jobs()
     for job in jobs:
         key = f"city:{job['id']}"
@@ -1325,8 +1339,67 @@ def city_state(runner: "JobRunner") -> dict:
         "export_dir": str(STUDIO_CITY_JOBS),
         "jobs": jobs,
         "unregistered": unregistered,
+        "imports": imported_cities(runner),
+        "import_dir": str(IMPORTED_CITY_JOBS),
         "cities": cities,
     }
+
+
+def imported_cities(runner: "JobRunner") -> list[dict]:
+    """The Worlds imported on the City page (tools/city_world_import.py), newest
+    first, each with its registration."""
+    import city_world_import
+    import urban_assets
+
+    receipt_name = Path("build/world/city-world-receipt.json")
+    registered = {asset.id: asset for asset in urban_assets.catalog().values() if asset.kind == "city"}
+    entries = []
+    for job in city_world_import.imported(IMPORTED_CITY_JOBS):
+        asset = registered.get(job.name)
+        receipt = (job / receipt_name).resolve()
+        ours = asset is not None and asset.resolve(str(asset.data["receipt"])) == receipt
+        title = asset.data.get("title") if ours else None
+        if not title:
+            try:
+                title = json.loads((job / "job.json").read_text(encoding="utf-8")).get("title")
+            except (OSError, ValueError, AttributeError):
+                title = None
+        registration = runner.latest(f"city-import:{job.name}")
+        entries.append({"id": job.name, "title": title or job.name, "registered": ours,
+                        "registration": registration.snapshot() if registration else None})
+    return entries
+
+
+def begin_import() -> dict:
+    import city_world_import
+
+    city_world_import.clean_incoming(IMPORTED_CITY_JOBS)
+    return {"token": city_world_import.begin(IMPORTED_CITY_JOBS)}
+
+
+def finish_import(runner: "JobRunner", token: str, body) -> dict:
+    """Check the upload, move it to Urban's import folder, and start its registration."""
+    import city_world_import
+    import urban_assets
+
+    if not isinstance(body, dict):
+        raise StudioError("finish needs {id, title}")
+    taken = set(urban_assets.catalog())
+    imported = city_world_import.finish(token, body.get("id"), body.get("title"), taken, IMPORTED_CITY_JOBS)
+    job = runner.launch(f"city-import:{imported.id}", "register", [[
+        runner.python, "-u", str(URBAN_ASSETS), "register-city", "--receipt", str(imported.receipt),
+        "--id", imported.id, "--title", imported.title,
+    ]])
+    return {"id": imported.id, "title": imported.title, "registration": job.snapshot()}
+
+
+def delete_import(runner: "JobRunner", asset_id: str) -> dict:
+    import city_world_import
+
+    if runner.running(f"city-import:{asset_id}") is not None:
+        raise StudioError(f"{asset_id} is still being registered", HTTPStatus.CONFLICT)
+    city_world_import.delete(asset_id, IMPORTED_CITY_JOBS)
+    return {"deleted": asset_id}
 
 
 def environment_studio(runner: "JobRunner", command: str) -> "Job":
@@ -1392,6 +1465,25 @@ class StudioHandler(SimpleHTTPRequestHandler):
             while chunk := source.read(1 << 20):
                 self.wfile.write(chunk)
 
+    def _upload(self, content_types: set[str]):
+        """(stream, length) of a raw upload of one of content_types.
+
+        Those types make a page on another site ask first (CORS preflight),
+        which this server does not allow: only Urban Studio's page uploads."""
+        content_type = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        # A refused upload is not read: the connection closes after the answer.
+        self.close_connection = True
+        if content_type not in content_types:
+            raise StudioError(f"an upload needs Content-Type {' or '.join(sorted(content_types))}",
+                              HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
+        try:
+            length = int(self.headers.get("Content-Length") or "")
+        except ValueError as exc:
+            raise StudioError("an upload needs Content-Length", HTTPStatus.LENGTH_REQUIRED) from exc
+        if length < 0:
+            raise StudioError("invalid Content-Length")
+        return self.rfile, length
+
     def _body(self) -> object:
         length = int(self.headers.get("Content-Length") or 0)
         try:
@@ -1445,6 +1537,10 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 return self._json(world_height(parts[1], east, north))
             if method == "GET" and parts == ["cities"]:
                 return self._json(city_state(self.runner))
+            if parts[:2] == ["cities", "imports"]:
+                return self._imports(method, parts[2:], query)
+            if method == "DELETE" and len(parts) == 3 and parts[:2] == ["cities", "imported"]:
+                return self._json(delete_import(self.runner, parts[2]))
             if method == "POST" and len(parts) == 3 and parts[:2] == ["cities", "environment-studio"]:
                 return self._json(environment_studio(self.runner, parts[2]).snapshot(), HTTPStatus.ACCEPTED)
             if method == "GET" and parts == ["cache"]:
@@ -1494,8 +1590,38 @@ class StudioHandler(SimpleHTTPRequestHandler):
             raise StudioError(f"no API {method} {url.path}", HTTPStatus.NOT_FOUND)
         except StudioError as exc:
             return self._json({"error": str(exc)}, exc.status)
+        except city_world_import.WorldImportError as exc:
+            return self._json({"error": str(exc), "problems": exc.problems, "keep": exc.keep},
+                              HTTPStatus.CONFLICT if exc.keep else HTTPStatus.BAD_REQUEST)
         except Exception as exc:  # noqa: BLE001 - report instead of dropping the connection
             return self._json({"error": f"{type(exc).__name__}: {exc}"}, HTTPStatus.INTERNAL_SERVER_ERROR)
+
+    def _imports(self, method: str, parts: list[str], query: dict) -> None:
+        """The City page's World import (begin, zip or files, finish, cancel)."""
+        if method == "POST" and parts == []:
+            if (self.headers.get("Content-Type") or "").split(";")[0].strip() != "application/json":
+                raise StudioError("begin an import with a JSON request", HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
+            self._body()
+            return self._json(begin_import(), HTTPStatus.CREATED)
+        if len(parts) == 1 and method == "GET":
+            return self._json(city_world_import.describe(parts[0], IMPORTED_CITY_JOBS))
+        if len(parts) == 1 and method == "DELETE":
+            city_world_import.cancel(parts[0], IMPORTED_CITY_JOBS)
+            return self._json({"cancelled": parts[0]})
+        if len(parts) == 2 and method == "POST" and parts[1] == "zip":
+            stream, length = self._upload({"application/zip", "application/x-zip-compressed"})
+            if "name" in query:
+                city_world_import.set_name(parts[0], query["name"][0], IMPORTED_CITY_JOBS)
+            city_world_import.add_zip(parts[0], stream, length, IMPORTED_CITY_JOBS)
+            return self._json(city_world_import.describe(parts[0], IMPORTED_CITY_JOBS))
+        if len(parts) == 2 and method == "PUT" and parts[1] == "files":
+            stream, length = self._upload({"application/octet-stream"})
+            name = query.get("path", [""])[0]
+            city_world_import.add_file(parts[0], name, stream, length, IMPORTED_CITY_JOBS)
+            return self._json({"received": name})
+        if len(parts) == 2 and method == "POST" and parts[1] == "finish":
+            return self._json(finish_import(self.runner, parts[0], self._body()), HTTPStatus.ACCEPTED)
+        raise StudioError(f"no API {method} /api/cities/imports/{'/'.join(parts)}", HTTPStatus.NOT_FOUND)
 
     def do_GET(self) -> None:  # noqa: N802 - http.server naming
         if self.path.startswith("/api/"):

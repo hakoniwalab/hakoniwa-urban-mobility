@@ -49,6 +49,27 @@
         <table class="grid" id="city-job-table"><thead><tr><th>ID</th><th>名前</th><th>状態</th></tr></thead><tbody></tbody></table>
       </div>
       <div class="panel">
+        <div class="row between">
+          <h2>ほかのツールで作った World を取り込む</h2>
+          <div class="row">
+            <button id="import-zip">zip を選ぶ</button>
+            <button id="import-folder" class="secondary">フォルダを選ぶ</button>
+            <input id="import-zip-input" type="file" accept=".zip,application/zip" hidden>
+            <input id="import-folder-input" type="file" webkitdirectory multiple hidden>
+          </div>
+        </div>
+        <p class="hint">箱庭シナリオPRO などで作った World（City World ジョブのフォルダ、またはその zip）を選ぶと、Urban の取り込みフォルダにコピーし、World の決まり（受領書の書式）に合っているか検査してから登録します。合わないときは理由を表示し、何も登録しません。</p>
+        <div id="import-form" class="row" hidden>
+          <label>ID <input id="import-id" size="28"></label>
+          <label>名前 <input id="import-title" size="28"></label>
+          <button id="import-finish">検査して登録</button>
+          <button id="import-cancel" class="secondary">やめる</button>
+        </div>
+        <div id="import-status" class="status" role="status"></div>
+        <ul id="import-problems" class="problems" hidden></ul>
+        <table class="grid" id="import-table"><thead><tr><th>ID</th><th>名前</th><th>状態</th><th></th></tr></thead><tbody></tbody></table>
+      </div>
+      <div class="panel">
         <h2>登録済みの City</h2>
         <table class="grid" id="city-table"><thead><tr><th>ID</th><th>名前</th><th>状態</th></tr></thead><tbody></tbody></table>
       </div>

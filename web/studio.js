@@ -51,6 +51,7 @@ const state = {
   job: null,
   pollTimer: null,
   cities: null,      // /api/cities
+  importToken: null, // the World import being uploaded (POST /api/cities/imports)
   cityTimer: null,
   rtfTimer: null,
   savedSnapshot: null, // snapshot() of state.current as last opened or saved; null if never saved
@@ -262,6 +263,146 @@ function renderCities() {
   if (studio.job) log.textContent = studio.job.lines.join("\n");
 }
 
+// --- World import (a City World job made by another tool) --------------------------------
+
+function importRegistrationText(item) {
+  const registration = item.registration;
+  if (registration?.state === "running") return ["登録中（高さモデルを準備中）", ""];
+  if (item.registered) return ["登録済み", "ok"];
+  if (registration?.state === "failed") return [`登録できませんでした（終了コード ${registration.exit_code}）`, "error"];
+  return ["未登録", ""];
+}
+
+function renderImports() {
+  const imports = state.cities?.imports || [];
+  $("#import-table tbody").replaceChildren(...(imports.length ? imports.map((item) => {
+    const [text, kind] = importRegistrationText(item);
+    const cell = el("td", { class: `city-state ${kind}` }, text);
+    if (kind === "error") {
+      cell.append(el("details", {}, el("summary", {}, "出力"), el("pre", {}, item.registration.lines.slice(-20).join("\n"))));
+    }
+    return el("tr", {}, el("td", {}, el("code", {}, item.id)), el("td", {}, item.title), cell,
+      el("td", {}, el("button", {
+        class: "secondary",
+        disabled: item.registration?.state === "running",
+        onclick: () => deleteImport(item),
+      }, "削除")));
+  }) : [el("tr", {}, el("td", { colspan: 4, class: "hint" }, "取り込んだ World はまだありません"))]));
+}
+
+function showImportProblems(problems) {
+  const list = $("#import-problems");
+  list.hidden = !problems?.length;
+  list.replaceChildren(...(problems || []).filter((problem) => problem.severity === "error")
+    .map((problem) => el("li", {}, `${problem.where}: ${problem.message}`)));
+}
+
+async function upload(method, path, body, contentType) {
+  const response = await fetch(`/api/${path}`, { method, headers: { "Content-Type": contentType }, body });
+  const data = await response.json();
+  if (!response.ok) {
+    const error = new Error(data.error || `${response.status}`);
+    error.problems = data.problems;
+    error.keep = data.keep;
+    throw error;
+  }
+  return data;
+}
+
+function resetImport() {
+  state.importToken = null;
+  $("#import-form").hidden = true;
+  $("#import-zip").disabled = false;
+  $("#import-folder").disabled = false;
+}
+
+async function startImport(send) {
+  const status = $("#import-status");
+  showImportProblems([]);
+  if (state.importToken) await api("DELETE", `cities/imports/${state.importToken}`).catch(() => {});
+  resetImport();
+  $("#import-zip").disabled = true;
+  $("#import-folder").disabled = true;
+  try {
+    const { token } = await api("POST", "cities/imports", {});
+    state.importToken = token;
+    const found = await send(token, status);
+    $("#import-id").value = found.id;
+    $("#import-title").value = found.title;
+    $("#import-form").hidden = false;
+    setStatus(status, `受け取りました（${found.files} ファイル、${formatBytes(found.bytes)}）。ID と名前を確かめて「検査して登録」を押してください。`);
+  } catch (error) {
+    if (state.importToken) await api("DELETE", `cities/imports/${state.importToken}`).catch(() => {});
+    resetImport();
+    setStatus(status, error.message, "error");
+    showImportProblems(error.problems);
+  } finally {
+    $("#import-zip").disabled = false;
+    $("#import-folder").disabled = false;
+  }
+}
+
+function importZip(file) {
+  return startImport((token, status) => {
+    setStatus(status, `${file.name} を送っています…`);
+    return upload("POST", `cities/imports/${token}/zip?name=${encodeURIComponent(file.name)}`, file, "application/zip");
+  });
+}
+
+function importFolder(files) {
+  return startImport(async (token, status) => {
+    let sent = 0;
+    for (const file of files) {
+      setStatus(status, `フォルダを送っています… ${sent + 1} / ${files.length}`);
+      await upload("PUT", `cities/imports/${token}/files?path=${encodeURIComponent(file.webkitRelativePath || file.name)}`,
+        file, "application/octet-stream");
+      sent += 1;
+    }
+    return api("GET", `cities/imports/${token}`);
+  });
+}
+
+async function finishImport() {
+  const status = $("#import-status");
+  const token = state.importToken;
+  if (!token) return;
+  showImportProblems([]);
+  $("#import-finish").disabled = true;
+  setStatus(status, "検査しています…");
+  try {
+    const result = await upload("POST", `cities/imports/${token}/finish`,
+      JSON.stringify({ id: $("#import-id").value.trim(), title: $("#import-title").value.trim() }), "application/json");
+    resetImport();
+    setStatus(status, `「${result.title}」（${result.id}）を取り込みました。登録しています…`, "ok");
+    pollCities();
+  } catch (error) {
+    // An id already in use keeps the upload: change it and press again.
+    if (!error.keep) resetImport();
+    setStatus(status, error.message, "error");
+    showImportProblems(error.problems);
+  } finally {
+    $("#import-finish").disabled = false;
+  }
+}
+
+async function cancelImport() {
+  if (state.importToken) await api("DELETE", `cities/imports/${state.importToken}`).catch(() => {});
+  resetImport();
+  setStatus($("#import-status"), "");
+  showImportProblems([]);
+}
+
+async function deleteImport(item) {
+  if (!window.confirm(`取り込んだ World「${item.title}」（${item.id}）の登録を外し、Urban 側のコピーを削除しますか？\n元のファイルには触れません。`)) return;
+  try {
+    await api("DELETE", `cities/imported/${encodeURIComponent(item.id)}`);
+    setStatus($("#import-status"), `「${item.title}」を削除しました。`, "ok");
+  } catch (error) {
+    setStatus($("#import-status"), error.message, "error");
+  }
+  pollCities();
+}
+
 async function pollCities() {
   clearTimeout(state.cityTimer);
   try {
@@ -274,11 +415,13 @@ async function pollCities() {
       renderAssets();
     }
     renderCities();
+    renderImports();
   } catch (error) {
     setStatus($("#city-web-status"), error.message, "error");
   }
   const busy = state.cities?.environment_studio.job?.state === "running"
-    || state.cities?.jobs.some((job) => job.registration?.state === "running");
+    || state.cities?.jobs.some((job) => job.registration?.state === "running")
+    || state.cities?.imports?.some((item) => item.registration?.state === "running");
   const visible = !$("#tab-city").hidden;
   state.cityTimer = setTimeout(pollCities, busy || visible ? 2000 : 10000);
 }
@@ -2383,6 +2526,20 @@ async function main() {
   $("#add-vehicle").addEventListener("click", addVehicle);
   $("#city-new").addEventListener("click", newCity);
   $("#city-stop").addEventListener("click", stopEnvironmentStudio);
+  $("#import-zip").addEventListener("click", () => $("#import-zip-input").click());
+  $("#import-folder").addEventListener("click", () => $("#import-folder-input").click());
+  $("#import-zip-input").addEventListener("change", (event) => {
+    const [file] = event.target.files;
+    event.target.value = "";
+    if (file) importZip(file);
+  });
+  $("#import-folder-input").addEventListener("change", (event) => {
+    const files = [...event.target.files];
+    event.target.value = "";
+    if (files.length) importFolder(files);
+  });
+  $("#import-finish").addEventListener("click", finishImport);
+  $("#import-cancel").addEventListener("click", cancelImport);
   $("#cache-refresh").addEventListener("click", loadCache);
   $("#cache-prune").addEventListener("click", pruneCache);
   $("#save-composition").addEventListener("click", saveComposition);
