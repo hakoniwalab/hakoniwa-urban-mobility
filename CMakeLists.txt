@@ -176,8 +176,16 @@ if(WIN32)
     # The Launcher starts this executable from outside the build tree. Stage
     # its runtime DLL closure next to the executable so Windows can resolve
     # MuJoCo and any other shared runtime dependencies before main() runs.
-    file(GLOB _urban_foundation_runtime_dlls
+    file(GLOB _urban_foundation_runtime_dlls CONFIGURE_DEPENDS
         "${HAKONIWA_FOUNDATION_PREFIX}/bin/*.dll")
+    include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/StageRuntimeDlls.cmake")
+    # The Foundation may change without changing the import libraries or
+    # relinking the plant. The fixed bin directory is also used by multi-config builds.
+    hako_stage_runtime_dlls(urban_foundation_runtime_dlls "${CMAKE_BINARY_DIR}/bin"
+        ${_urban_foundation_runtime_dlls})
+    add_dependencies(urban-car-hakoniwa-asset urban_foundation_runtime_dlls)
+    # Retain the link-time closure and Foundation-last ordering on an actual
+    # relink. The independent staging target handles the no-relink case.
     add_custom_command(TARGET urban-car-hakoniwa-asset POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             $<TARGET_RUNTIME_DLLS:urban-car-hakoniwa-asset>
