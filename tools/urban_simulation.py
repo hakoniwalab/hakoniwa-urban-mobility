@@ -33,6 +33,7 @@ import subprocess
 import sys
 
 import urban_manifest
+import urban_services
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -591,7 +592,14 @@ def apply_managed_runtime(target: ManagedTarget, composition_path: Path) -> None
     write_viewer_planned_paths(
         sorted((target.work / "config/threejs").glob("viewer-config*.json")), composition_path, city_marker,
     )
-    run_extensions(target.work, composition_path, target.managed_recipe)
+    # The built-in Drone RPC runtime still owns its generated table. This
+    # table is rebuilt for the extension pass on both configure and start.
+    try:
+        urban_services.reset(target.work)
+        run_extensions(target.work, composition_path, target.managed_recipe)
+        urban_services.validate(target.work)
+    except urban_services.ServiceTableError as exc:
+        raise SimulationError(str(exc)) from exc
 
 
 EXTENSION_PLACEHOLDER = re.compile(
