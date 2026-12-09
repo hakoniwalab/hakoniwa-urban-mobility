@@ -19,6 +19,7 @@ import urban_controls  # noqa: E402
 import urban_manifest  # noqa: E402
 import urban_simulation  # noqa: E402
 import urban_realtime  # noqa: E402
+import urban_services  # noqa: E402
 import plain_world  # noqa: E402
 from tools import urban_mobility  # noqa: E402
 import drone_one  # noqa: E402
@@ -1907,6 +1908,48 @@ class DroneLibraryPathTest(unittest.TestCase):
 
 class CompositionExtensionTest(Fixture):
     """asset-contract section 5.8: programs a Composition adds to its run."""
+
+    def test_start_rebuilds_the_service_table_before_running_extensions(self):
+        recipe = self.work / "run.yaml"
+        context = urban_mobility.RecipeContext(recipe, {}, "test", "car-rc")
+        target = urban_simulation.ManagedTarget(recipe, "test", "car-rc", self.work)
+        multi_car.write_json(self.work / "config/launcher.json", {"assets": [{"name": "urban-car-fleet-plant"}]})
+        (self.work / "join.py").write_text("", encoding="utf-8")
+        composition = self.composition(extensions=[{"program": "./join.py"}])
+        table = self.work / "config/services.json"
+        names = iter(("Service/Configure", "Service/Start"))
+
+        def add_service(*args, **kwargs):
+            self.assertEqual(json.loads(table.read_bytes()), {"pduMetaDataSize": 24, "services": []})
+            urban_services.add_services(self.work, [{"name": next(names)}], table_fields={"nodes": []})
+            return mock.Mock(returncode=0)
+
+        with self.catalog(), \
+                mock.patch.object(multi_car, "foundation_python", return_value=Path("/fp/python")), \
+                mock.patch.object(urban_mobility, "managed_target", return_value=target), \
+                mock.patch.object(urban_simulation, "refresh_placement", return_value=target.tool_config), \
+                mock.patch.object(urban_simulation, "refresh_car_poses"), \
+                mock.patch.object(urban_simulation.subprocess, "run", side_effect=add_service):
+            urban_simulation.apply_managed_runtime(target, composition)
+            self.assertEqual(json.loads(table.read_bytes())["services"], [{"name": "Service/Configure"}])
+            urban_mobility.prepare_start(context, composition)
+        self.assertEqual(json.loads(table.read_bytes())["services"], [{"name": "Service/Start"}])
+
+    def test_managed_runtime_rejects_duplicate_names_after_extensions(self):
+        target = urban_simulation.ManagedTarget(self.work / "run.yaml", "test", "car-rc", self.work)
+        multi_car.write_json(self.work / "config/launcher.json", {"assets": [{"name": "urban-car-fleet-plant"}]})
+        composition = self.composition()
+
+        def write_duplicate_names(work, *_):
+            multi_car.write_json(work / "config/services.json", {
+                "pduMetaDataSize": 24, "services": [{"name": "Service/First"}, {"name": "Service/First"}],
+            })
+
+        with self.catalog(), \
+                mock.patch.object(multi_car, "foundation_python", return_value=Path("/fp/python")), \
+                mock.patch.object(urban_simulation, "run_extensions", side_effect=write_duplicate_names), \
+                self.assertRaisesRegex(urban_simulation.SimulationError, "duplicate service name 'Service/First'"):
+            urban_simulation.apply_managed_runtime(target, composition)
 
     def test_extensions_are_read_and_checked(self):
         path = self.composition(extensions=[{"program": "./join.py", "args": ["--work", "${runtime.work}", 3]}])
