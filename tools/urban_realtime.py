@@ -99,12 +99,12 @@ def _set_arg(args: list, flag: str, value: str) -> list:
     return [*args, flag, value]
 
 
-# Paced to real time, the Hakoniwa processes sleep while they wait for the world time instead of
-# asking again at once (hakoniwa-core-pro: each waiting process kept one core busy, about five
-# for a car scenario, 2026-11-15). A wait late by the sleep is absorbed by the pacing. Without
-# the pacer (lockstep, as fast as possible) they keep asking at once.
+# In paced runs, assets still sleep while waiting for world time. Without that sleep, each
+# waiting asset kept one core busy (2026-11-15). The Conductor yields on every OS. It advances
+# world time once per loop, and a 200 µs sleep on Windows takes a 15.6 ms timer tick. Yielding
+# raised Windows RTF from 0.62 to 1.000 (2026-12-10) and costs about one core for the Conductor thread.
 IDLE_SLEEP_ENV = {
-    "HAKO_CONDUCTOR_IDLE_SLEEP_USEC": "200",
+    "HAKO_CONDUCTOR_IDLE_SLEEP_USEC": "0",
     "HAKO_ASSET_IDLE_SLEEP_USEC": "200",
 }
 
@@ -130,7 +130,8 @@ def apply_pacer(launcher: dict, pacer: dict, *, drone_services: tuple[str, ...] 
     assets stop sleeping too: by default a WebBridge sleeps its 20 ms step in
     wall time on top of its work, so its asset time falls behind wall time and
     the Conductor holds the whole simulation to about 0.83x real time.
-    Every process sleeps while it waits for the world time (IDLE_SLEEP_ENV).
+    Assets still sleep while waiting for world time, and the Conductor yields
+    when world time cannot advance (IDLE_SLEEP_ENV).
     """
     conductor = pacer["depends_on"][0]
     assets = [

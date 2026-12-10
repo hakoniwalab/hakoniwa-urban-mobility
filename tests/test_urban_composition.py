@@ -1661,14 +1661,14 @@ class RealtimePacerTest(IntegratedFixture):
         self.assertEqual([asset["name"] for asset in launcher["assets"]],
                          ["urban-car-fleet-plant", "control-car-1-api"])
 
-    def test_paced_runs_sleep_while_waiting_and_unpaced_runs_do_not(self):
+    def test_pacer_sets_and_clears_idle_sleep_defaults(self):
         launcher = {"defaults": {"env": {"set": {"HAKONIWA_CORE_ROOT": "/core"}}},
                     "assets": [{"name": "urban-car-fleet-plant", "args": []}]}
         pacer = urban_realtime.pacer_asset("/python", "urban-car-fleet-plant")
         urban_realtime.apply_pacer(launcher, pacer)
         env = launcher["defaults"]["env"]["set"]
         self.assertEqual(env["HAKONIWA_CORE_ROOT"], "/core")
-        self.assertEqual(env["HAKO_CONDUCTOR_IDLE_SLEEP_USEC"], "200")
+        self.assertEqual(env["HAKO_CONDUCTOR_IDLE_SLEEP_USEC"], "0")
         self.assertEqual(env["HAKO_ASSET_IDLE_SLEEP_USEC"], "200")
         urban_realtime.remove_pacer(launcher)
         self.assertEqual(launcher["defaults"]["env"]["set"], {"HAKONIWA_CORE_ROOT": "/core"})
