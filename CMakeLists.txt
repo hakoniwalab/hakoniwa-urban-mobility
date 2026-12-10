@@ -185,6 +185,8 @@ set(HAKO_URBAN_SENSOR_IMPLEMENTATIONS "reference" CACHE STRING
     "Names of the linked sensor implementations, for example reference;hakoniwa")
 set(HAKO_URBAN_SENSOR_LIBRARIES "" CACHE STRING
     "Libraries of the listed sensor implementations other than reference")
+set(HAKO_URBAN_RAY_CASTER_PROVIDER "" CACHE STRING
+    "Name of a linked sensor implementation whose ray caster provider casts the rays (empty: the world's own)")
 if(HAKO_URBAN_ENABLE_SENSOR)
     if(NOT EXISTS "${HAKO_URBAN_SENSOR_ADAPTER_ROOT}/include/hakoniwa/sensor_adapter/sensor_adapter_implementation.hpp")
         message(FATAL_ERROR "hakoniwa-sensor-adapter with sensor_adapter_implementation.hpp not found: "
@@ -205,6 +207,15 @@ if(HAKO_URBAN_ENABLE_SENSOR)
         string(APPEND _urban_sensor_registrations
             "    add(HAKO_SENSOR_ADAPTER_IMPLEMENTATION_ENTRY(${_urban_sensor_name})());\n")
     endforeach()
+    if(NOT HAKO_URBAN_RAY_CASTER_PROVIDER STREQUAL "")
+        if(NOT HAKO_URBAN_RAY_CASTER_PROVIDER MATCHES "^[A-Za-z_][A-Za-z0-9_]*$")
+            message(FATAL_ERROR "ray caster provider name is not a C identifier: ${HAKO_URBAN_RAY_CASTER_PROVIDER}")
+        endif()
+        string(APPEND _urban_sensor_declarations
+            "HAKO_RAY_CASTER_PROVIDER_DECLARE(${HAKO_URBAN_RAY_CASTER_PROVIDER});\n")
+        string(APPEND _urban_sensor_registrations
+            "    set_provider(HAKO_RAY_CASTER_PROVIDER_ENTRY(${HAKO_URBAN_RAY_CASTER_PROVIDER})());\n")
+    endif()
     set(_urban_sensor_registration_source
         "${CMAKE_CURRENT_BINARY_DIR}/generated/sensor_implementations.cpp")
     file(WRITE "${_urban_sensor_registration_source}.in"
@@ -222,6 +233,15 @@ void add(const ::hakoniwa::sensor_adapter::SensorAdapterImplementation* implemen
     std::string error;
     if (!::hakoniwa::robot_runtime::runtime::sensor::sensor_implementation_registry().add(
             implementation, &error)) {
+        std::cerr << \"[ERROR] \" << error << std::endl;
+        std::abort();
+    }
+}
+[[maybe_unused]] void set_provider(const ::hakoniwa::sensor_adapter::RayCasterProvider* provider)
+{
+    std::string error;
+    if (!::hakoniwa::robot_runtime::runtime::sensor::sensor_implementation_registry().set_ray_caster_provider(
+            provider, &error)) {
         std::cerr << \"[ERROR] \" << error << std::endl;
         std::abort();
     }
