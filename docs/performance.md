@@ -39,6 +39,7 @@ Measured best: 40 Cars, 4 plant processes, pipelined lockstep. RTF 3.05 on Mac a
 ## Platform notes
 
 - **Hakoniwa Conductor loop** (core-cpp #75, core-pro #105): no allocation per loop, and it yields when the time cannot move. `HAKO_CONDUCTOR_IDLE_SLEEP_USEC` makes it sleep instead. On Mac, 50 µs freed one core at the same speed. **Do not use it on Windows**: a short sleep lasts 1 ms or more there, and runs were 30–60 % slower.
+  When the real-time pacer is active, Urban sets `HAKO_CONDUCTOR_IDLE_SLEEP_USEC=0` on every OS so the Conductor yields. `HAKO_ASSET_IDLE_SLEEP_USEC=200` lets assets sleep while waiting for world time.
 - **Windows plant DLLs**: the Urban plant uses its own copies of the Hakoniwa DLLs in `build\bin`. After a Foundation core update, run Urban `configure` so that the plant picks up the new DLLs.
 - **Windows Foundation install**: `cmake --install` of the core rewrites `foundation\config\cpp_core_config.json` (same values, different path style). Check it after an install.
 
