@@ -1,9 +1,9 @@
 # Urban Car RC managed Recipe runtime dependencies.
 PyYAML>=6.0,<7
 pygame==2.6.1
-# MuJoCo Python and the Drone native runtime are aligned at 3.16.0. This also avoids the
+# MuJoCo Python and the Drone native runtime are aligned (MUJOCO_VERSION.txt). This also avoids the
 # 3.13.0 stalled-car behavior seen on finely cut road surfaces:
 # Python here only computes spawn heights and checks composed models.
-mujoco==3.16.0
+mujoco-core==4.2.0
 # tools/plain_world.py writes the viewer's GLB of a plain World with it (Environment Studio's range).
 trimesh>=4.8,<5

@@ -41,6 +41,7 @@ import urban_lifecycle  # noqa: E402
 import urban_realtime  # noqa: E402
 from workdir import foundation_install as resolve_foundation_install  # noqa: E402
 from workdir import recipe_root as resolve_recipe_root  # noqa: E402
+from workdir import work_dir as resolve_work_dir  # noqa: E402
 from workspace import foundation_python_layout  # noqa: E402
 
 MBODY = WORKSPACE / "hakoniwa-mbody-registry"
@@ -835,6 +836,8 @@ def mujoco_library() -> Path:
     if packaged.is_file():
         return packaged.resolve()
     roots = (
+        # The Workspace's shared copy, which CMake prefers, then a download of the build itself.
+        resolve_work_dir(BUSINESS_PACK) / f"foundation/mujoco/mujoco-{version}",
         ROOT / "build/_deps/mujoco_precompiled-src",
         MUJOCO_ROBOTS / "src/cmake-build/_deps/mujoco_precompiled-src",
     )

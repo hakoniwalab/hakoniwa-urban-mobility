@@ -88,6 +88,10 @@ execution_environment:
   - HTTP 28100 and WebSocket 28865 (urban.manifest.yaml viewer-http, web-bridge) must be available before start.
   - A human operator connects and operates the PS4 controller after Demo Ready.
 runtime_dependencies:
+  mujoco:
+    # The car plant (C++) builds against the shared copy: tools/mujoco_sdk.py in the Business Pack.
+    version_file: ../hakoniwa-mujoco-robots/MUJOCO_VERSION.txt
+    purposes: [physics]
   python:
     interpreter: work/foundation/install/python
     requirements: recipes/requirements/urban-mobility-px4.txt
