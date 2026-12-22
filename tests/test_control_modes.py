@@ -55,6 +55,8 @@ class FakeTransport:
     def read(self, robot, pdu):
         return bytearray(4096)
 
+    read_written = read
+
 
 class ControlModeTest(unittest.TestCase):
     def test_foundation_paths_follow_business_pack_workdir_contract(self):

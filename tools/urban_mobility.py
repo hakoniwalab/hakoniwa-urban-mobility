@@ -450,6 +450,34 @@ def prepare_start(context: RecipeContext, composition_path: Path | None = None) 
         urban_simulation.apply_managed_runtime(target, composition_path)
 
 
+def launcher_failure(session: dict, logs: Path) -> str:
+    """Why the Launcher stopped a run, from its session file, and what to do next."""
+    failure = session.get("failure_report") or {}
+    reason = failure.get("reason", "see the session file")
+    if "runtime_integrity_abort" in str(failure.get("trigger", "")):
+        return (f"the Launcher stopped the run: the Hakoniwa runtime is broken ({reason}). The runtime "
+                "files are kept as evidence; check with `hako-cmd check`, then clear them with "
+                "`urban_mobility.py recover --composition ...` and start again.")
+    # The reason names the process the Launcher missed first. That can be one it had already
+    # stopped itself: name the ones that ended with an error of their own.
+    lines = [f"the Launcher stopped the run: {reason}."]
+    for process in (failure.get("cleanup") or {}).get("processes") or []:
+        code = process.get("exit_code")
+        if not isinstance(code, int) or code <= 0:
+            continue
+        name = process.get("asset")
+        last = ""
+        for suffix in (".err", ".out"):
+            log = logs / f"{name}{suffix}"
+            if log.is_file():
+                errors = [line.strip() for line in log.read_text(encoding="utf-8", errors="replace").splitlines()
+                          if line.lower().startswith("error") or "Error:" in line]
+                last = last or (errors[-1] if errors else "")
+        lines.append(f"  {name} ended with exit code {code}" + (f": {last}" if last else ""))
+    lines.append(f"Logs: {logs}")
+    return "\n".join(lines)
+
+
 def launcher_command(operation: str, context: RecipeContext, args: argparse.Namespace | None = None) -> int:
     if operation == "start":
         if not urban_manifest.portable() and recipe_command("doctor", context) != 0:
@@ -485,12 +513,7 @@ def launcher_command(operation: str, context: RecipeContext, args: argparse.Name
             report = urban_lifecycle.status_report(lifecycle)
             print(json.dumps(report, indent=2))
             if session_state == "FAILED":
-                failure = session.get("failure_report") or {}
-                print("The Launcher stopped the run (fail-stop): "
-                      f"{failure.get('reason', 'see the session file')}. The runtime files are kept "
-                      "as evidence; check with `hako-cmd check`, then clear them with "
-                      "`urban_mobility.py recover --composition ...` before the next start.",
-                      file=sys.stderr)
+                print(launcher_failure(session, lifecycle.launcher.parent.parent / "logs"), file=sys.stderr)
             if operation == "stop":
                 urban_lifecycle.verify_stopped(lifecycle)
             return 0
@@ -506,10 +529,7 @@ def launcher_command(operation: str, context: RecipeContext, args: argparse.Name
         if operation == "start" and lifecycle.session.is_file():
             session = urban_lifecycle.read_session(lifecycle) or {}
             if session.get("state") == "FAILED":
-                # A dead master lock owner found before the start (hako-cmd check: ABORT).
-                print("start: the Launcher refused the run (fail-stop): the Hakoniwa runtime "
-                      "has a dead lock owner. Check with `hako-cmd check`, then "
-                      "`urban_mobility.py recover --composition ...` and start again.",
+                print("start: " + launcher_failure(session, lifecycle.launcher.parent.parent / "logs"),
                       file=sys.stderr)
         return result.returncode
     if operation == "stop":
