@@ -1,4 +1,4 @@
-"""A new Workspace has no PyYAML yet: the tools a user starts say what to run, without a traceback."""
+"""A new Workspace: the tools say how to prepare it, and the Recipes name everything a plain World needs."""
 
 import os
 from pathlib import Path
@@ -6,6 +6,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIGURE = "tools/recipe.py configure --recipe ../hakoniwa-urban-mobility/recipes/usecases/urban-car-rc.yaml"
@@ -42,6 +44,17 @@ class NewWorkspaceTest(unittest.TestCase):
                 self.assertIn(CONFIGURE, text)
                 self.assertLess(text.index(CONFIGURE),
                                 text.index("python ../hakoniwa-urban-mobility/tools/urban_"))
+
+    def test_the_recipes_that_run_on_a_plain_world_name_its_generator_and_glb_writer(self):
+        for name in ("urban-car-rc", "urban-drone-rc", "urban-drone-fleet", "urban-drone-px4"):
+            with self.subTest(recipe=name):
+                recipe = yaml.safe_load((ROOT / f"recipes/usecases/{name}.yaml").read_text(encoding="utf-8"))
+                generator = recipe["recipe_local_requirements"]["hakoniwa-fpv-drone"]
+                self.assertIn("src/fpv_drone_generator/generators/mujoco.py",
+                              [item["path"] for item in generator["required_artifacts"]])
+                python = recipe["runtime_dependencies"]["python"]
+                self.assertIn("trimesh", [item["name"] for item in python["packages"]])
+                self.assertRegex((ROOT / python["requirements"]).read_text(encoding="utf-8"), r"(?m)^trimesh\b")
 
 
 if __name__ == "__main__":
