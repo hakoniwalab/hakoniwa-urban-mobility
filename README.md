@@ -62,16 +62,23 @@ to build the package yourself.
 
 1. Set up [Hakoniwa Business Pack](https://github.com/hakoniwalab/hakoniwa-business-pack)
    and clone this repository next to it.
-2. In the Workspace shell (`python tools/workspace.py enter`, in
-   `hakoniwa-business-pack`), make the cities and copy the scenes (PLATEAU data
-   is downloaded the first time):
+2. In the Workspace shell (`python3 tools/workspace.py enter`, in
+   `hakoniwa-business-pack`), prepare the Foundation once: Hakoniwa itself and
+   the Python packages the Urban tools use (about 10 minutes):
+
+   ```bash
+   python3 tools/recipe.py configure --recipe ../hakoniwa-urban-mobility/recipes/usecases/urban-car-rc.yaml
+   ```
+
+3. Make the cities and copy the scenes (PLATEAU data is downloaded the first
+   time):
 
    ```bash
    python ../hakoniwa-urban-mobility/tools/urban_demo_worlds.py build --showcase --tocho --sapporo
    python ../hakoniwa-urban-mobility/tools/urban_studio.py start --open-browser
    ```
 
-3. `python ../hakoniwa-urban-mobility/tools/urban_studio.py stop` when done.
+4. `python ../hakoniwa-urban-mobility/tools/urban_studio.py stop` when done.
 
 The step-by-step guide (日本語), including making your own city, is
 [`docs/quickstart-ja.md`](docs/quickstart-ja.md). The cities are made again

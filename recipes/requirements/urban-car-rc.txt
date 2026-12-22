@@ -5,3 +5,5 @@ pygame==2.6.1
 # 3.13.0 stalled-car behavior seen on finely cut road surfaces:
 # Python here only computes spawn heights and checks composed models.
 mujoco==3.16.0
+# tools/plain_world.py writes the viewer's GLB of a plain World with it (Environment Studio's range).
+trimesh>=4.8,<5

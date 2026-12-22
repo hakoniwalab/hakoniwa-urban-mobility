@@ -26,6 +26,12 @@ City は、Urban Studio から起動する **Environment Studio** で作りま�
    python3 tools/workspace.py enter
    ```
 
+4. **初回だけ**、共通基盤（Foundation）を用意します。箱庭のコアと、Urban のツールが使う Python パッケージ（PyYAML、MuJoCo など）が入ります。C++ のビルドがあるので、10 分前後かかります。
+
+   ```bash
+   python3 tools/recipe.py configure --recipe ../hakoniwa-urban-mobility/recipes/usecases/urban-car-rc.yaml
+   ```
+
 ## 1. Urban Studio を開く
 
 ```bash
@@ -127,6 +133,7 @@ Workspace を抜ける前に、動いているものを止めます（`exit` し
 | `port 28090 is in use` などと出る | すでに動いています。`urban_studio.py open` で開くか、`urban_studio.py stop` で止めてから起動し直します。 |
 | City タブに「書き出し先が urban の受け取りフォルダではありません」と出る | Environment Studio を手で（書き出し先なしで）起動しています。City タブの **Environment Studio を停止** を押し、**Environment Studio で作る** で起動し直してください。 |
 | City の登録が「登録できませんでした」になる | 行の「出力」を開くと理由が出ます。City World の形式の検査（`schemas/city-world-job.yaml`）で止まっています。 |
+| `The Python of the Workspace has no PyYAML yet` と出る | 共通基盤の用意がまだです。「0. 準備」の 4 を実行します。 |
 | `Hakoniwa Workspace is not active` と出る | `(hako)` シェルの外で実行しています。`python3 tools/workspace.py enter` で入ってから実行します。 |
 
 ## 使うポート
