@@ -629,6 +629,7 @@ def execute_route(scenario: RouteScenario, pdu_def: Path, tires: dict[str, Tire]
         if scenario.start_delay_sec:
             print(f"Starting in {scenario.start_delay_sec:g}s...")
             time.sleep(scenario.start_delay_sec)
+        fleet.vehicle_poses()  # waits for the plant's first state, so that the route starts from now
         last_simulation_time = fleet.simulation_time_sec()
         next_tick = time.monotonic()
         period = 1.0 / scenario.rate_hz

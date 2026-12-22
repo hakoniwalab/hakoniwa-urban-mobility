@@ -50,6 +50,10 @@ class VehiclePose(NamedTuple):
     yaw_rad: float
 
 
+# How long a control process waits for the plant's first state.
+FIRST_STATE_TIMEOUT_SEC = 10.0
+
+
 class HakoniwaPollingTransport:
     """External PDU transport backed by Hakoniwa's public polling C API.
 
@@ -115,6 +119,7 @@ class HakoniwaPollingTransport:
         ]
         self._lib.hakoniwa_asset_read_pdu.restype = ctypes.c_int
         self._connected = False
+        self._written: set[tuple[str, str]] = set()
 
     def connect(self) -> None:
         if self._lib.hakoniwa_asset_init() != 0:
@@ -168,6 +173,26 @@ class HakoniwaPollingTransport:
         ) != 0:
             return None
         return bytearray(buffer.raw)
+
+    def read_written(self, robot: str, pdu: str, timeout_sec: float = FIRST_STATE_TIMEOUT_SEC) -> bytearray | None:
+        """read(), but the first time wait until the PDU has been written.
+
+        A control process starts together with the simulation, so it can look
+        before the plant's first write: the PDU is then all zeros.
+        """
+        raw = self.read(robot, pdu)
+        if (robot, pdu) in self._written:
+            return raw
+        deadline = time.monotonic() + timeout_sec
+        while raw is not None and not any(raw):
+            if time.monotonic() >= deadline:
+                raise AckermannClientError(
+                    f"{robot}/{pdu} was not written within {timeout_sec:g}s; is its plant running?")
+            time.sleep(0.005)
+            raw = self.read(robot, pdu)
+        if raw is not None:
+            self._written.add((robot, pdu))
+        return raw
 
     def close(self) -> None:
         self._connected = False
@@ -325,7 +350,7 @@ class AckermannFleetClient:
         """Read the latest fleet body states and convert MuJoCo coordinates to ENU."""
         if self._transport is None:
             raise AckermannClientError("client is not connected")
-        raw = self._transport.read(state_robot, state_pdu)
+        raw = self._transport.read_written(state_robot, state_pdu)
         if raw is None:
             raise AckermannClientError(
                 f"failed to read vehicle state PDU: {state_robot}/{state_pdu}"
