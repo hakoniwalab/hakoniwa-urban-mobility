@@ -66,6 +66,10 @@ execution_environment:
     install_prefix: work/foundation/install
     hako_cmd_access: required
 runtime_dependencies:
+  mujoco:
+    # The car plant (C++) builds against the shared copy: tools/mujoco_sdk.py in the Business Pack.
+    version_file: ../hakoniwa-mujoco-robots/MUJOCO_VERSION.txt
+    purposes: [physics]
   python:
     interpreter: work/foundation/install/python
     requirements: recipes/requirements/urban-drone.txt
@@ -73,8 +77,8 @@ runtime_dependencies:
     - name: PyYAML
       version: '>=6.0,<7'
       purpose: Parse Urban composition and scenario YAML in Foundation Python.
-    - name: mujoco
-      version: 3.16.0
+    - name: mujoco-core
+      version: 4.2.0
       purpose: Spawn heights and composed-model checks during configure.
     - name: pygame
       version: 2.6.1

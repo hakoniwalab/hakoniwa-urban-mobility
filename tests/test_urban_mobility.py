@@ -139,7 +139,8 @@ class UrbanMobilityToolTest(unittest.TestCase):
         ).read_text(encoding="utf-8")
         self.assertIn("PyYAML>=6.0,<7", requirements)
         self.assertIn("pygame==2.6.1", requirements)
-        self.assertIn("mujoco==3.16.0", requirements)
+        version = (urban_mobility.ROOT / "MUJOCO_VERSION.txt").read_text(encoding="utf-8").strip()
+        self.assertIn(f"mujoco-core=={version}", requirements)
 
     def test_car_asset_build_matches_release_foundation_on_multiconfig_hosts(self):
         multi_car = urban_composer.multi_car
