@@ -94,6 +94,10 @@ class RouteScenario:
 class RouteCursor:
     """Simulation-time route progress with repeatable waypoint dwell periods."""
 
+    # A stop this close to the cursor is reached. advance() and _next_stop() share it: a cursor
+    # that rounding left just short of a stop would otherwise never stop there.
+    STOP_TOLERANCE_M = 1e-7
+
     def __init__(self, geometry: RouteGeometry, speed_m_s: float, loop_count: int | None):
         self.geometry = geometry
         self.speed_m_s = speed_m_s
@@ -113,7 +117,7 @@ class RouteCursor:
         return not self.finished and self.hold_remaining_sec <= 0.0
 
     def _next_stop(self) -> tuple[float, float, str] | None:
-        epsilon = 1e-7
+        epsilon = self.STOP_TOLERANCE_M
         lap = math.floor((self.distance_m + epsilon) / self.geometry.length)
         candidates = []
         for stop_s, dwell, name in self._stops:
@@ -133,7 +137,7 @@ class RouteCursor:
         end_distance = (math.inf if self.loop_count is None
                         else self.loop_count * self.geometry.length)
         next_stop = self._next_stop()
-        if next_stop is not None and next_stop[0] <= min(target_distance, end_distance):
+        if next_stop is not None and next_stop[0] <= min(target_distance, end_distance) + self.STOP_TOLERANCE_M:
             self.distance_m = next_stop[0]
             self.hold_remaining_sec = next_stop[1]
             self._last_stop_distance = next_stop[0]
