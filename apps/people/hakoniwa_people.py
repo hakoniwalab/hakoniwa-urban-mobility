@@ -190,7 +190,7 @@ class PeopleClient:
     def poses(self) -> dict[str, PersonPose]:
         from hakoniwa_pdu.pdu_msgs.sensor_msgs.pdu_conv_MultiDOFJointState import pdu_to_py_MultiDOFJointState
 
-        raw = self._transport.read(self.state_robot, "vehicle_states")
+        raw = self._transport.read_written(self.state_robot, "vehicle_states")
         if raw is None:
             raise PeopleError("cannot read the people's states")
         state = pdu_to_py_MultiDOFJointState(raw)

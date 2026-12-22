@@ -8,6 +8,8 @@ import sys
 import tempfile
 import unittest
 
+import yaml
+
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "apps/car"))
@@ -114,6 +116,30 @@ vehicles:
         cursor.advance(2.0)
         self.assertEqual(cursor.distance_m, stopped_distance)
         self.assertAlmostEqual(cursor.hold_remaining_sec, 3.0)
+
+    def test_route_cursor_stops_at_every_stop_on_regular_ticks(self):
+        # Rounding can leave the cursor a hair short of a stop that is a whole number of ticks away.
+        tested = 0
+        for path in sorted((ROOT / "recipes/scenarios").glob("*.yaml")):
+            root = yaml.safe_load(path.read_text(encoding="utf-8"))
+            if not isinstance(root, dict) or "route" not in root or "vehicles" not in root:
+                continue
+            scenario = scenario_executor.load_route_scenario(root)
+            geometry = scenario_executor.RouteGeometry(scenario.points)
+            stops = [point.name for point in scenario.points[1:] if point.dwell_sec > 0.0]
+            for tick in (0.01, 0.02, 0.05):
+                with self.subTest(scenario=path.name, tick=tick):
+                    cursor = scenario_executor.RouteCursor(geometry, scenario.control.speed_m_s, loop_count=1)
+                    reached = []
+                    for _ in range(200_000):
+                        name = cursor.advance(tick)
+                        if name is not None:
+                            reached.append(name)
+                        if cursor.finished:
+                            break
+                    self.assertEqual([name for name in reached if name in stops], stops)
+                    tested += bool(stops)
+        self.assertGreater(tested, 0)
 
     def square_route(self):
         points = tuple(
