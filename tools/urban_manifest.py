@@ -28,7 +28,14 @@ from pathlib import Path
 import re
 import sys
 
-import yaml
+try:
+    import yaml
+except ModuleNotFoundError:  # a new Workspace: recipe.py configure installs it (docs/quickstart-ja.md, 0)
+    raise SystemExit(
+        "The Python of the Workspace has no PyYAML yet: prepare the Foundation once.\n"
+        "In hakoniwa-business-pack, after python3 tools/workspace.py enter:\n"
+        "  python3 tools/recipe.py configure --recipe "
+        "../hakoniwa-urban-mobility/recipes/usecases/urban-car-rc.yaml") from None
 
 
 ROOT = Path(__file__).resolve().parents[1]

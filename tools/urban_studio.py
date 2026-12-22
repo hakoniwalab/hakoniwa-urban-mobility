@@ -90,8 +90,8 @@ import time
 from urllib.parse import parse_qs, urlparse
 import webbrowser
 
+import urban_manifest  # first: it says how to prepare a new Workspace (no PyYAML yet)
 import city_world_import
-import urban_manifest
 
 
 ROOT = Path(__file__).resolve().parents[1]
