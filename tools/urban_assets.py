@@ -10,9 +10,9 @@ from pathlib import Path
 import re
 import sys
 
-import yaml
+import urban_manifest  # before yaml: it says how to prepare a new Workspace
 
-import urban_manifest
+import yaml
 
 
 ROOT = Path(__file__).resolve().parents[1]

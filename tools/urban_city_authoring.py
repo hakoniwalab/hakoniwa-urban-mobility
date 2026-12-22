@@ -27,12 +27,11 @@ from pathlib import Path
 import subprocess
 import sys
 
-import yaml
-
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 import urban_manifest  # noqa: E402
+import yaml  # noqa: E402  (after urban_manifest: it says how to prepare a new Workspace)
 
 RECIPE = urban_manifest.ROOT / urban_manifest.value("recipes.city.path")
 EXPORT_DIR = urban_manifest.path("assets.studio_city_jobs")
