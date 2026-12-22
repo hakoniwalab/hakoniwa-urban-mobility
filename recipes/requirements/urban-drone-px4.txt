@@ -7,3 +7,5 @@ PyYAML>=6.0,<7
 mujoco-core==4.2.0
 # The schedule control talks to PX4 over MAVLink (apps/drone/mavlink).
 pymavlink>=2.4.40,<3
+# tools/plain_world.py writes the viewer's GLB of a plain World with it (Environment Studio's range).
+trimesh>=4.8,<5

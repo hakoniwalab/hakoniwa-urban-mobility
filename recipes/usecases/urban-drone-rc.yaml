@@ -79,6 +79,9 @@ runtime_dependencies:
     - name: mujoco-core
       version: 4.2.0
       purpose: Spawn heights and composed-model checks during configure.
+    - name: trimesh
+      version: ">=4.8,<5"
+      purpose: Write the viewer's GLB of a plain World.
     - name: pygame
       version: 2.6.1
       purpose: Read the local RC controller.
@@ -242,6 +245,20 @@ recipe_local_requirements:
       url: https://github.com/hakoniwalab/hakoniwa-mbody-registry.git
     required_artifacts:
     - path: tools/compose_mujoco_world.py
+      kind: file
+  hakoniwa-fpv-drone:
+    # Its generator writes the plain Worlds (tools/plain_world.py).
+    root:
+      default_path: ../hakoniwa-fpv-drone
+      override_env: HAKONIWA_FPV_DRONE_ROOT
+      relative_to: recipe_repository
+    source:
+      type: git
+      url: https://github.com/hakoniwalab/hakoniwa-fpv-drone.git
+    required_artifacts:
+    - path: src/fpv_drone_generator/world.py
+      kind: file
+    - path: src/fpv_drone_generator/generators/mujoco.py
       kind: file
   hakoniwa-threejs-drone:
     root:

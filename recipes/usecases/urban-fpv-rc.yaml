@@ -80,6 +80,9 @@ runtime_dependencies:
     - name: mujoco-core
       version: 4.2.0
       purpose: Spawn heights and composed-model checks during configure.
+    - name: trimesh
+      version: ">=4.8,<5"
+      purpose: Write the viewer's GLB of a plain World.
     - name: pygame
       version: 2.6.1
       purpose: Read the local RC controller.

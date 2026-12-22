@@ -99,6 +99,9 @@ runtime_dependencies:
       - name: mujoco-core
         version: 4.2.0
         purpose: Validate composed City World + Golf Cart MJCF during configure.
+      - name: trimesh
+        version: ">=4.8,<5"
+        purpose: Write the viewer's GLB of a plain World.
 
 foundation_contract:
   mode: required
@@ -258,6 +261,18 @@ recipe_local_requirements:
       - {path: bodies/generic_ackermann_golf_cart/generated/model.minimal_world.xml, kind: file}
       - {path: bodies/generic_ackermann_golf_cart/config/ackermann-forge.yaml, kind: file}
       - {path: bodies/generic_ackermann_golf_cart/generated/view-model.json, kind: file}
+  hakoniwa-fpv-drone:
+    # Its generator writes the plain Worlds (tools/plain_world.py).
+    root:
+      default_path: ../hakoniwa-fpv-drone
+      override_env: HAKONIWA_FPV_DRONE_ROOT
+      relative_to: recipe_repository
+    source:
+      type: git
+      url: https://github.com/hakoniwalab/hakoniwa-fpv-drone.git
+    required_artifacts:
+      - {path: src/fpv_drone_generator/world.py, kind: file}
+      - {path: src/fpv_drone_generator/generators/mujoco.py, kind: file}
   hakoniwa-threejs-drone:
     root:
       default_path: ../hakoniwa-threejs-drone
