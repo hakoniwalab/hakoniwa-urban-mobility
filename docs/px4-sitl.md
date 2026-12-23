@@ -207,6 +207,7 @@ patches change (`build/px4-sitl/px4-patches.sha256`).
 
 | Date | Platform | Result |
 |---|---|---|
+| 2026-12-24 | macOS arm64, PX4 `a1726d3`, Drone Core v5.4.0-rc1 aircraft service (MuJoCo 4.2.0) | prepare, start; takeoff 5 m, two gotos (yaw 0°, 180°), land: 3 of 3 runs ok |
 | 2026-10-09 | macOS arm64, PX4 `a1726d3`, Drone Core v4.1.1 aircraft service | build, prepare, start; takeoff 5 m, three gotos (yaw 0°, 90°, 180°), land: all ok |
 | 2026-10-09 | same, Hokkaido City World with two Cars (`schedule` with a wind zone) | the Drone flew its Flight with Cars driving; the wind zone was applied through the `disturb` PDU and PX4 held its route; no shared memory mismatch |
 | 2026-10-09 | same, Hokkaido City World, two Cars and two `eams-hexa-px4` Drones with mirrors (one aircraft service, two PX4 SITL, one schedule process) | both Drones: takeoff, waypoints (Drone-1 through a 6 m/s wind zone), back, land: all ok; no shared memory mismatch. In 2 of 12 starts one PX4 instance did not open its API link (Troubleshooting) |

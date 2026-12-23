@@ -127,8 +127,7 @@ class DroneOneToolTest(unittest.TestCase):
         )
         for relative, mujoco, drone_pro in (
             ("config/drone/hexa/drone_config_0.json", "4.2.0", "5.4.0"),
-            # Not flown on the new versions yet.
-            ("config/drone/hexa-px4/drone_config_0.json", "3.16.0", "4.2.0"),
+            ("config/drone/hexa-px4/drone_config_0.json", "4.2.0", "5.4.0"),
         ):
             config = json.loads((ROOT / relative).read_text(encoding="utf-8"))
             self.assertEqual(config["configVersion"], "4.2")
@@ -983,6 +982,24 @@ viewer:
                 if asset["name"] == "visual-state-publisher"
             )
             self.assertEqual(publisher["depends_on"], ["drone-service-1"])
+
+
+class NativeRequirementTest(unittest.TestCase):
+    def test_business_pack_reads_the_native_requirement_of_every_recipe(self):
+        """A YAML block list here stops prepare-native and doctor in the Business Pack."""
+        native_runtime = drone_one.base.load_native_runtime_module()
+        recipes = [
+            path
+            for path in sorted((drone_one.ROOT / "recipes").rglob("*.yaml"))
+            if "native_runtime_requirements:" in path.read_text(encoding="utf-8")
+        ]
+        self.assertTrue(recipes)
+        for path in recipes:
+            with self.subTest(recipe=path.name):
+                requirement = native_runtime.load_recipe_requirement(
+                    path, "hakoniwa-drone-core"
+                )
+                self.assertTrue(requirement.required_roles)
 
 
 if __name__ == "__main__":

@@ -89,9 +89,7 @@ native_runtime_requirements:
   components:
     hakoniwa-drone-core:
       profile: public-v5.4.0-rc1
-      required_roles:
-      - drone_service
-      - visual_state_publisher
+      required_roles: ["drone_service", "visual_state_publisher"]
       optional_roles: []
 foundation_contract:
   mode: required
