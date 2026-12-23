@@ -108,31 +108,31 @@ class DroneMissionTest(unittest.TestCase):
 
 
 class DroneOneToolTest(unittest.TestCase):
-    def test_native_distribution_is_pinned_to_v420_with_bundled_mujoco(self):
-        self.assertEqual(drone_one.base.PUBLIC_DRONE_RELEASE, "v4.2.0")
+    def test_native_distribution_is_pinned_with_bundled_mujoco(self):
+        self.assertEqual(drone_one.base.PUBLIC_DRONE_RELEASE, "v5.4.0-rc1")
         self.assertEqual(
             drone_one.base.PUBLIC_DRONE_SOURCE_REVISION,
-            "444ccc0f1213d65c07b2068ec6557ecf2f91a7b8",
+            "0c2fbd7ef38bc4f654d7dffb9027a15c33cfcdbc",
         )
         self.assertEqual(
             drone_one.base.PUBLIC_DRONE_ARCHIVES["Darwin"],
             (
                 "mac.zip",
-                "f64460fceea08c232539066ebec8565f8b3f76d644a798d1d5816f6ce91892e9",
+                "8b236fcdf9039e9e48e7b357b397bee537b712c7fa4e3de15c678fc476ce447e",
             ),
         )
         self.assertEqual(
             drone_one.base.recipe_file(),
             ROOT / "recipes/usecases/urban-drone-fleet.yaml",
         )
-        for relative in (
-            "config/drone/hexa/drone_config_0.json",
-            "config/drone/hexa-px4/drone_config_0.json",
+        for relative, mujoco, drone_pro in (
+            ("config/drone/hexa/drone_config_0.json", "4.2.0", "5.4.0"),
+            ("config/drone/hexa-px4/drone_config_0.json", "4.2.0", "5.4.0"),
         ):
             config = json.loads((ROOT / relative).read_text(encoding="utf-8"))
             self.assertEqual(config["configVersion"], "4.2")
-            self.assertEqual(config["validatedWith"]["mujoco"], "3.16.0")
-            self.assertEqual(config["validatedWith"]["droneProVersion"], "4.2.0")
+            self.assertEqual(config["validatedWith"]["mujoco"], mujoco)
+            self.assertEqual(config["validatedWith"]["droneProVersion"], drone_pro)
 
     def test_urban_launcher_composition_is_explicit(self):
         original_writer = drone_one.base.write_launcher
@@ -982,6 +982,24 @@ viewer:
                 if asset["name"] == "visual-state-publisher"
             )
             self.assertEqual(publisher["depends_on"], ["drone-service-1"])
+
+
+class NativeRequirementTest(unittest.TestCase):
+    def test_business_pack_reads_the_native_requirement_of_every_recipe(self):
+        """A YAML block list here stops prepare-native and doctor in the Business Pack."""
+        native_runtime = drone_one.base.load_native_runtime_module()
+        recipes = [
+            path
+            for path in sorted((drone_one.ROOT / "recipes").rglob("*.yaml"))
+            if "native_runtime_requirements:" in path.read_text(encoding="utf-8")
+        ]
+        self.assertTrue(recipes)
+        for path in recipes:
+            with self.subTest(recipe=path.name):
+                requirement = native_runtime.load_recipe_requirement(
+                    path, "hakoniwa-drone-core"
+                )
+                self.assertTrue(requirement.required_roles)
 
 
 if __name__ == "__main__":

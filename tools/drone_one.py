@@ -59,22 +59,15 @@ import urban_fault_injection
 import urban_lifecycle
 
 
-# Urban consumes the v4.2.0 native distribution while the reusable Business
-# Pack fleet example intentionally remains pinned to its v4.1.1 profile.
-base.PUBLIC_DRONE_RELEASE = "v4.2.0"
-base.PUBLIC_DRONE_SOURCE_REVISION = "444ccc0f1213d65c07b2068ec6557ecf2f91a7b8"
+# Urban consumes the v5.4.0-rc1 native distribution (MuJoCo 4.2.0) while the reusable
+# Business Pack fleet example intentionally remains pinned to its v4.1.1 profile.
+# The pre-release has only mac.zip: Linux and Windows follow with the next Drone Core release.
+base.PUBLIC_DRONE_RELEASE = "v5.4.0-rc1"
+base.PUBLIC_DRONE_SOURCE_REVISION = "0c2fbd7ef38bc4f654d7dffb9027a15c33cfcdbc"
 base.PUBLIC_DRONE_ARCHIVES = {
     "Darwin": (
         "mac.zip",
-        "f64460fceea08c232539066ebec8565f8b3f76d644a798d1d5816f6ce91892e9",
-    ),
-    "Linux": (
-        "lnx.zip",
-        "344aac4b6bc1f2d82205c7740b574d0439eb9359363bcd6d69ef427587a865b0",
-    ),
-    "Windows": (
-        "win.zip",
-        "43427991efa6ba5c38c72b637d8abaf5c32706b4cc9e76a625d449fcd59390e3",
+        "8b236fcdf9039e9e48e7b357b397bee537b712c7fa4e3de15c678fc476ce447e",
     ),
 }
 base.recipe_file = lambda: ROOT / "recipes/usecases/urban-drone-fleet.yaml"

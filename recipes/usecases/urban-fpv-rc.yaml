@@ -12,7 +12,7 @@ goal:
     Core service and shown in the browser Viewer.'
 constraints:
 - native-cross-platform
-- public-drone-core-v4.2.0
+- public-drone-core-v5.4.0-rc1
 - one-fpv-drone
 - one-rc-controller
 - shared-foundation-runtime-is-exclusive
@@ -30,7 +30,7 @@ target_environment:
     path: work/foundation/install/python
   - name: MuJoCo
     required: true
-    version: 3.16.0
+    version: 4.2.0
     path: hakoniwa-drone-core/MUJOCO_VERSION.txt
   hakoniwa:
     install_prefix: work/foundation/install
@@ -90,9 +90,8 @@ native_runtime_requirements:
   schema_version: 1
   components:
     hakoniwa-drone-core:
-      profile: public-v4.2.0
-      required_roles:
-      - drone_service
+      profile: public-v5.4.0-rc1
+      required_roles: ["drone_service"]
       optional_roles: []
 foundation_contract:
   mode: required
