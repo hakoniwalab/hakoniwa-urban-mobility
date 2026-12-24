@@ -138,7 +138,7 @@ class UrbanMobilityToolTest(unittest.TestCase):
             urban_mobility.ROOT / "recipes/requirements/urban-car-rc.txt"
         ).read_text(encoding="utf-8")
         self.assertIn("PyYAML>=6.0,<7", requirements)
-        self.assertIn("pygame==2.6.1", requirements)
+        self.assertIn("pygame-ce==2.5.8", requirements)
         version = (urban_mobility.ROOT / "MUJOCO_VERSION.txt").read_text(encoding="utf-8").strip()
         self.assertIn(f"mujoco-core=={version}", requirements)
 

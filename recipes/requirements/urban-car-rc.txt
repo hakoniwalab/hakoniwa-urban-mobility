@@ -1,6 +1,6 @@
 # Urban Car RC managed Recipe runtime dependencies.
 PyYAML>=6.0,<7
-pygame==2.6.1
+pygame-ce==2.5.8
 # MuJoCo Python and the Drone native runtime are aligned (MUJOCO_VERSION.txt). This also avoids the
 # 3.13.0 stalled-car behavior seen on finely cut road surfaces:
 # Python here only computes spawn heights and checks composed models.
