@@ -1,5 +1,7 @@
 # Urban Studio の Windows ポータブル版（開発者向け）
 
+> Windows 用のバイナリの提供は終了しました。ZIP の配布は行っておらず、Drone Core の Windows 版（`win.zip`）も公開を終了しています。以下は当時の作り方の記録です。
+
 Urban Studio を、Python・Git・C++ ビルド環境のない Windows で動く ZIP にまとめる方法です（issue #82）。利用者向けの説明は [portable/README-WINDOWS.txt](../portable/README-WINDOWS.txt) で、ZIP のルートに `README-WINDOWS.txt` として入ります。
 
 ## しくみ

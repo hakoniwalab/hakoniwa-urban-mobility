@@ -43,20 +43,7 @@ Start, and open the Viewer. The files are in [`showcase/urban/`](showcase/urban/
 
 ## Run it
 
-### Windows: the portable package (no installation)
-
-1. Download `hako-urban-studio-win64.zip` from
-   [Releases](https://github.com/hakoniwalab/hakoniwa-urban-mobility/releases).
-2. Extract it to a short folder of letters and digits only, for example
-   `C:\hako` (no spaces, no Japanese).
-3. Double-click `start-urban-studio.bat`. Urban Studio opens in the browser
-   with the three scenes above.
-4. `stop-urban-studio.bat` stops everything.
-
-Windows 11 x64 and an internet connection (map tiles and the viewer's
-libraries) are needed. See `README-WINDOWS.txt` in the package for details
-and troubleshooting, and [`docs/windows-portable.md`](docs/windows-portable.md)
-to build the package yourself.
+Windows binaries are not provided. The portable package `hako-urban-studio-win64.zip` has been withdrawn.
 
 ### macOS / Linux: the Business Pack Workspace
 
@@ -158,8 +145,8 @@ The target ownership and lifecycle contract is defined in
 
 ## Status
 
-- Runs at real time (RTF 1.0) on macOS and Windows 11, from the repository and
-  from the Windows portable package.
+- Runs at real time (RTF 1.0) on macOS and Windows 11. Windows binaries are no
+  longer provided.
 - Not yet: collision avoidance between route Cars (crossing routes can
   collide), and Drone-Car contact beyond the one-way Drone Mirror.
 
