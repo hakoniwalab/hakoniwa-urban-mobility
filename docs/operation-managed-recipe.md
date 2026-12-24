@@ -118,7 +118,7 @@ hakoniwa-business-pack\work\recipes\urban-car-rc\config\urban-composition.json
 ```
 
 Business Pack installs the Recipe-owned Python requirements
-(`PyYAML` and `pygame`) into Foundation Python before the Urban composition
+(`PyYAML` and `pygame-ce`) into Foundation Python before the Urban composition
 is materialized.
 
 On Windows, the managed Urban Recipes also require

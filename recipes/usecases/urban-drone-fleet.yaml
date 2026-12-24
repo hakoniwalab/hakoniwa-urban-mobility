@@ -81,8 +81,8 @@ runtime_dependencies:
     - name: trimesh
       version: ">=4.8,<5"
       purpose: Write the viewer's GLB of a plain World.
-    - name: pygame
-      version: 2.6.1
+    - name: pygame-ce
+      version: 2.5.8
       purpose: Read the local RC controller.
 native_runtime_requirements:
   schema_version: 1
