@@ -45,6 +45,7 @@ import multi_car  # noqa: E402
 import hakoniwa_runtime  # noqa: E402
 import urban_lifecycle  # noqa: E402
 import urban_manifest  # noqa: E402
+import urban_realtime  # noqa: E402
 
 WORKSPACE = ROOT.parent
 PERSON_BODY = WORKSPACE / "hakoniwa-mbody-registry/bodies/hakoniwa_person/generated"
@@ -363,7 +364,8 @@ def launcher(resolved: dict, config: Path, browser: dict) -> dict:
             {"name": "people-web-bridge", "activation_timing": "before_start", "command": str(source["web_bridge"]),
              "args": ["--config-root", str(browser["bridge_root"]), "--node-name", "urban_vehicle_viewer_node1",
                       "--delta-time-step-usec", "20000"],
-             "depends_on": ["people-plant"], "delay_sec": 1},
+             "depends_on": ["people-plant"], "delay_sec": 1,
+             "readiness": urban_realtime.wait_for_registration(urban_realtime.WEB_BRIDGE_HAKO_ASSET)},
             {"name": "people-http-server", "activation_timing": "after_start", "command": str(python),
              "args": [str(source["http_server"]), "--port", str(resolved["http_port"]), "--bind", multi_car.VIEWER_HTTP_BIND,
                       "--directory", str(WORKSPACE)],

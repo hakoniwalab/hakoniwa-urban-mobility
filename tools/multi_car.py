@@ -56,11 +56,7 @@ COMMAND_PDU = "ackermann_cmd"
 # geom_friction component applies it.
 TIRE_FRICTION_PDU = "tire_friction"
 CAR_PLANT_ASSET = "urban-car-fleet-plant"
-# One `hako-cmd ls` readiness probe waits this long. On Windows, with a Plant
-# and the pacer already running, one probe takes 2-4.4 s, so a 2 s probe never
-# succeeds and the Launcher gives up; the Drone service uses 10 s for the same
-# reason (drone_one.DRONE_SERVICE_READINESS_PROBE_SEC).
-READINESS_PROBE_SEC = 10
+READINESS_PROBE_SEC = urban_realtime.READINESS_PROBE_SEC
 # The viewer's HTTP server listens on every address, so the viewer can be
 # opened from another machine (http://<this-host>:<http_port>/...; the page
 # reaches the WebBridge, which already listens on every address, on the same
@@ -2251,6 +2247,7 @@ def materialize_launcher(
                 ],
                 "depends_on": ["urban-car-fleet-plant"],
                 "delay_sec": 1,
+                "readiness": urban_realtime.wait_for_registration(urban_realtime.WEB_BRIDGE_HAKO_ASSET),
             },
             {
                 "name": "urban-vehicle-http-server",

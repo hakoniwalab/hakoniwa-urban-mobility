@@ -1630,6 +1630,37 @@ class RealtimePacerTest(IntegratedFixture):
             source = (urban_realtime.ROOT / "tools" / name).read_text(encoding="utf-8")
             self.assertNotRegex(source, r'"command_timeout_sec": 2\b', name)
 
+    def test_every_asset_before_the_start_is_waited_for_until_it_registers(self):
+        """Hakoniwa refuses a registration after hako-cmd start: a web bridge slower than a
+        fixed 0.5 s wait ended with "Can not register asset" and the run stopped."""
+        import people_sim
+        browser = {"bridge_root": self.work / "web-bridge", "http_port": 28100}
+        source = {name: Path("/x") / name for name in ("plant", "core_config", "ps5_sender", "ps5_mapping",
+                                                       "scenario_executor", "web_bridge", "http_server")}
+        with mock.patch.object(multi_car, "paths", return_value=source), \
+                mock.patch.object(multi_car, "foundation_python", return_value=Path("/python")), \
+                mock.patch.object(multi_car, "foundation_install", return_value=Path("/install")), \
+                mock.patch.object(multi_car.hakoniwa_runtime, "launcher_kind", return_value="cleanup"):
+            path = multi_car.materialize_launcher(
+                {"manifest": self.work / "manifest.json", "pdu_def": self.work / "pdudef.json"},
+                self.work / "out", 2, [{"name": "Car-1", "prefix": "car_1_", "control_mode": "external_python"}],
+                browser_files=browser)
+            people = people_sim.launcher({"work": self.work, "http_port": 28100}, self.work, browser)
+        car = json.loads(path.read_text(encoding="utf-8"))
+        urban_realtime.apply_pacer(car, urban_realtime.pacer_asset("/python", "urban-car-fleet-plant"))
+        urban_simulation.drop_fixed_waits(car)
+        waited = {asset["name"]: (asset.get("readiness") or {}).get("asset_name")
+                  for launcher in (car, people) for asset in launcher["assets"]
+                  if asset["activation_timing"] == "before_start"}
+        self.assertEqual(waited, {
+            "urban-car-fleet-plant": multi_car.FLEET_ASSET_NAME, "urban-realtime-pacer": "UrbanRealtimePacer",
+            "urban-vehicle-web-bridge": "WebBridge",
+            "people-plant": people_sim.PLANT_ASSET, "people-web-bridge": "WebBridge"})
+
+    def test_the_pacer_registers_under_the_name_the_launcher_waits_for(self):
+        source = urban_realtime.PACER.read_text(encoding="utf-8")
+        self.assertIn(f'"--asset-name", default="{urban_realtime.PACER_HAKO_ASSET}"', source)
+
     def test_apply_pacer_follows_the_conductor_and_stops_drone_sleeps(self):
         launcher = {"assets": [
             {"name": "drone-service-1", "args": ["fleet.json", "pdudef.json"]},
