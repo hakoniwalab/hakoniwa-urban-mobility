@@ -18,6 +18,15 @@ ROOT = Path(__file__).resolve().parents[1]
 PACER = ROOT / "apps/realtime/realtime_pacer.py"
 PACER_CONFIG = ROOT / "config/realtime/pacer-asset.json"
 PACER_ASSET = "urban-realtime-pacer"
+# The names they register in Hakoniwa: the defaults of realtime_pacer.py and of
+# hakoniwa-pdu-web-bridge (--asset-name).
+PACER_HAKO_ASSET = "UrbanRealtimePacer"
+WEB_BRIDGE_HAKO_ASSET = "WebBridge"
+# One `hako-cmd ls` readiness probe waits this long. On Windows, with a Plant
+# and the pacer already running, one probe takes 2-4.4 s, so a 2 s probe never
+# succeeds and the Launcher gives up; the Drone service uses 10 s for the same
+# reason (drone_one.DRONE_SERVICE_READINESS_PROBE_SEC).
+READINESS_PROBE_SEC = 10
 # apps/realtime/realtime_pacer.py reports "[pacer] wall=<s>s sim=<s>s rtf=<r> idle=<%>"
 # (idle, the headroom, is absent in older logs).
 PACER_REPORT = re.compile(r"\[pacer\] wall=([0-9.]+)s sim=([0-9.]+)s rtf=([0-9.]+)(?: idle=([0-9.]+)%)?")
@@ -69,6 +78,21 @@ class RealtimeError(RuntimeError):
     pass
 
 
+def wait_for_registration(asset_name: str) -> dict:
+    """The Launcher readiness of a before_start asset: go on once it has registered.
+
+    Hakoniwa refuses a registration after hako-cmd start ("ERROR: Can not register
+    asset"), so a fixed wait is not enough: a process slower than it, such as the first
+    start of a new build, ends with an error and the Launcher stops the run."""
+    return {
+        "type": "hako_asset",
+        "asset_name": asset_name,
+        "timeout_sec": 60,
+        "poll_interval_sec": 0.2,
+        "command_timeout_sec": READINESS_PROBE_SEC,
+    }
+
+
 def pacer_asset(python: str, conductor: str) -> dict:
     """Return the pacer Launcher asset for a Conductor owner."""
     if conductor not in CONDUCTOR_MAX_DELAY_MSEC:
@@ -89,6 +113,7 @@ def pacer_asset(python: str, conductor: str) -> dict:
         "cwd": str(ROOT),
         "depends_on": [conductor],
         "delay_sec": 1,
+        "readiness": wait_for_registration(PACER_HAKO_ASSET),
     }
 
 

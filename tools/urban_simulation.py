@@ -295,7 +295,7 @@ def drop_fixed_waits(launcher: dict) -> None:
     (1-2 s) before the next one: about 15 s of the start, though the plant and
     the scenario assets are checked for registration (readiness: hako_asset),
     which is what the next asset needs. Those assets now go on at once; the
-    others (pacer, bridges, HTTP server) keep a short grace, and no asset waits
+    others (HTTP server, controllers) keep a short grace, and no asset waits
     before the next."""
     for asset in launcher.get("assets", []):
         asset["delay_sec"] = 0
